@@ -1,0 +1,62 @@
+name: 缺陷报告
+description: 游戏跑不通、点了没反应、数值异常、文案错字
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请先跑一次冒烟测试：`node scripts/playtest.js`。
+        如果它报失败，说明剧情链路断了，优先看它输出的"经过天数"停在哪一天。
+
+  - type: dropdown
+    id: where
+    attributes:
+      label: 出问题的位置
+      options:
+        - 第 1 日
+        - 第 2 日
+        - 第 3 日
+        - 第 4 日（交兵）
+        - 第 5 日（围炉）
+        - 第 6 日（内奸指认）
+        - 第 7 日（使者反噬）
+        - 七日切片结尾
+        - 整体（开局、UI、部署）
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 你是怎么操作的，看到了什么。
+      placeholder: |
+        我在第 6 日选了「葛诚」，点了「留着，喂他假消息」之后，
+        界面只剩下对话，点不动，也没有新选项。
+    validations:
+      required: true
+
+  - type: textarea
+    id: expect
+    attributes:
+      label: 你期望发生什么
+    validations:
+      required: true
+
+  - type: dropdown
+    id: env
+    attributes:
+      label: 运行方式
+      options:
+        - 本地直接双击 index.html
+        - 本地 dev.bat / dev.sh 起的服务
+        - GitHub Pages 线上版
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: 浏览器与版本
+      placeholder: Chrome 131 / Edge 131 / Safari 18

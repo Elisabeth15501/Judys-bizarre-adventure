@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 先看文档
+    url: https://github.com/Elisabeth15501/Judys-bizarre-adventure/tree/main/docs
+    about: 历史考据、三套策划方案、核心玩法、对话脚本都在 docs 目录。
+  - name: 线上试玩
+    url: https://elisabeth15501.github.io/Judys-bizarre-adventure/
+    about: 提 bug 前先确认线上版本是不是也有同样问题。

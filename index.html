@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>北平十四日 · 可点击原型 v0.2</title>
+<title>北平十四日 · 可点击原型 v0.3</title>
 <style>
   :root{
     --qing:#8FB5B0; --deep:#5E8C8A; --fen:#DDE9E5; --yue:#EFF5F3;
@@ -128,6 +128,7 @@
     <p>你是燕王朱棣。皇帝是你的侄子，他已经废了五个叔叔，下一个是你。</p>
     <p>你唯一能做的，是在北平的街上装疯——但这座城里到处是眼睛。每天你会收到一条来自全国的消息，它决定你今天该怎么演。</p>
     <p style="font-size:12px;color:var(--muted)">玩法：读情报 → 选地点与表演 → 入夜被试探 → 判断消息真假。判断错了，可能当天就被识破。</p>
+    <p style="font-size:12px;color:var(--muted)">当前版本可玩第 1–7 日（共 14 日）。</p>
     <button class="btn" id="startBtn">开始第一日</button>
   </div>
 </div>
@@ -168,6 +169,9 @@
 
   var S = { day:1, exp:0, prep:0, node:null, act:null };
 
+  /* 准备度按十四日目标标定：七日切片走到一半上下，进度条才不会一开场就满 */
+  var PREP_GOAL = 300;
+
   var $ = function(id){ return document.getElementById(id); };
   var el = {
     dayLabel: $("dayLabel"), sceneTag: $("sceneTag"), intelBox: $("intelBox"),
@@ -180,9 +184,9 @@
 
   function renderBars(){
     el.expVal.textContent = Math.max(0, Math.round(S.exp));
-    el.prepVal.textContent = Math.max(0, Math.round(S.prep));
+    el.prepVal.textContent = Math.max(0, Math.round(S.prep)) + " / " + PREP_GOAL;
     el.expFill.style.width = Math.min(100, Math.max(0, S.exp)) + "%";
-    el.prepFill.style.width = Math.min(100, Math.max(0, S.prep)) + "%";
+    el.prepFill.style.width = Math.min(100, Math.max(0, S.prep / PREP_GOAL * 100)) + "%";
   }
 
   function setLine(who, role, content, kind){
@@ -383,12 +387,14 @@
       { who:"朱棣", role:"燕王", text:"才第一天。还有十三天。", kind:"mono" }
     ], function(){
       setLine("旁白", "", "第一日过去了。你还活着。还有十三天。", "narr");
-      choose([
+      var opts = [
         { label:"进入第 2 日", onPick:function(){ startDay2(); } },
         { label:"看看这一日的史实依据", ghost:true, onPick:function(){
           showShiliao("（六月）己酉，燕山百户倪亮上变，告燕官校于谅、周铎等阴事，诏逮至京师，皆戮之。复诏责燕王。王遂称疾笃，佯狂走呼市中，夺酒食，语多妄乱，或卧土壤弥日不苏。", "《明通鉴》卷十二", "史实");
+          choose(opts);
         }}
-      ]);
+      ];
+      choose(opts);
     });
   }
 
@@ -549,7 +555,7 @@
       { who:"旁白", text:"准备度 +" + dp + "，暴露度 +" + de, kind:"narr" }
     ], function(){
       if(S.exp >= 100){ failNow(); return; }
-      sliceEnd();
+      startDay4();
     });
   }
 
@@ -564,14 +570,319 @@
     });
   }
 
-  function sliceEnd(){
-    el.sceneTag.textContent = "三日切片 · 结束";
+  /* ---------------- 第 4 日 · 交兵 ---------------- */
+  function startDay4(){
+    el.intelBox.innerHTML = ""; el.shiliaoBox.innerHTML = "";
+    el.dayLabel.textContent = "第 4 日 · 六月廿四";
+    el.sceneTag.textContent = "燕王府 · 西殿";
+    renderBars();
     play([
-      { who:"旁白", text:"三天过去了。你还活着。", kind:"narr" },
-      { who:"朱棣", role:"燕王", text:"还有十一天。", kind:"mono" }
+      { who:"旁白", text:"夜里下了雨。天亮时，院里的水还没退。", kind:"narr" },
+      { who:"张玉", role:"燕府护卫指挥", text:"殿下，兵部的文书到了。" },
+      { who:"朱棣", role:"燕王", text:"念。" },
+      { who:"张玉", role:"燕府护卫指挥", text:"燕山左、中、右三护卫，抽调精锐，赴开平听宋忠节制。点名要三千。" },
+      { who:"朱棣", role:"燕王", text:"我府里的人，一共不到八千。" },
+      { who:"张玉", role:"燕府护卫指挥", text:"交，还是不交？" }
     ], function(){
-      setLine("旁白", "", "三日切片完成。暴露度 " + Math.round(S.exp) + " ／ 准备度 " + Math.round(S.prep) + "。正式版会从这里接着走到七月初四。", "narr");
-      choose([{ label:"重新开始", ghost:true, onPick:function(){ location.reload(); } }]);
+      showIntel("今日情报 · 六月廿四", "兵部檄文：燕山三护卫抽调精锐三千，赴开平听宋忠节制。三日后点验家丁名册。");
+      play([
+        { who:"旁白", text:"三千人。交出去，你就真的只剩一座空府。", kind:"narr" }
+      ], chooseDay4);
+    });
+  }
+
+  function chooseDay4(){
+    setLine("旁白", "", "三千人。交，还是不交？", "narr");
+    choose([
+      { label:"遵命全交", sub:"最不像反贼，但手里真的空了", onPick:function(){ day4Act(0); } },
+      { label:"称病拖延", sub:"半真半假，能拖几日是几日", onPick:function(){ day4Act(1); } },
+      { label:"藏精锐于府中", sub:"以家丁充数，赌他们不逐个点验", onPick:function(){ day4Act(2); } }
+    ]);
+  }
+
+  function day4Act(k){
+    var line, dp = 0, de = 0;
+    if(k === 0){ dp = 4; de = -10; line = "你如数点交。宋忠的人来领兵那日，队伍从府门排到街尾。街坊说：「燕王到底还是听话的。」"; }
+    if(k === 1){ dp = 12; de = 8; line = "你递了折子，说病重不能视事，请缓半月。文书压在布政司，张昺看了三遍。"; }
+    if(k === 2){ dp = 26; de = 16; line = "你挑了三千老弱交出去，精锐全换上民装，编进府里的匠户、厨户、马夫。名册上少了一千二百人。"; }
+    S.prep += dp; S.exp += de; renderBars();
+    play([
+      { who:"旁白", text:line, kind:"narr" },
+      { who:"旁白", text:"准备度 +" + dp + "，暴露度 " + (de >= 0 ? "+" + de : de), kind:"narr" }
+    ], day4Market);
+  }
+
+  function day4Market(){
+    el.sceneTag.textContent = "北平 · 城隍庙市";
+    play([
+      { who:"旁白", text:"城隍庙前摆着几十个摊子。香烛、粗布、腌菜，还有卖草鞋的。", kind:"narr" },
+      { who:"朱棣", role:"燕王", text:"（踢翻一个空筐，坐在地上大笑）好！好箩筐！" },
+      { who:"卖香的妇人", role:"市井", text:"（躲开两步，又忍不住说）王爷，您少来这边吧。今儿一早，布政司的人来量过地。" },
+      { who:"朱棣", role:"燕王", text:"（笑声一顿）量地做什么？" },
+      { who:"卖香的妇人", role:"市井", text:"说是……要在这庙前扎营。" }
+    ], function(){
+      S.prep += 6; renderBars();
+      play([
+        { who:"旁白", text:"庙前扎营。那不是要打仗，是要看着你。", kind:"narr" },
+        { who:"旁白", text:"你记住了他们会从哪边来。准备度 +6", kind:"narr" }
+      ], day4Night);
+    });
+  }
+
+  function day4Night(){
+    el.sceneTag.textContent = "燕王府 · 后堂";
+    play([
+      { who:"姚广孝", role:"燕王府僧人", text:"殿下，明日张昺、谢贵要亲自来探病。" },
+      { who:"朱棣", role:"燕王", text:"探病，还是看人？" },
+      { who:"姚广孝", role:"燕王府僧人", text:"都一样。带二十余人，都带刀。" },
+      { who:"朱棣", role:"燕王", text:"那我明日，得病得更重些。" },
+      { who:"姚广孝", role:"燕王府僧人", text:"重到他们看不出破绽。也重到您自己别信了。" }
+    ], function(){
+      if(S.exp >= 100){ failNow(); return; }
+      setLine("旁白", "", "第四日过去了。明日，他们要亲自来看你。", "narr");
+      choose([{ label:"进入第 5 日", onPick:function(){ startDay5(); } }]);
+    });
+  }
+
+  /* ---------------- 第 5 日 · 围炉 ---------------- */
+  function startDay5(){
+    el.intelBox.innerHTML = ""; el.shiliaoBox.innerHTML = "";
+    el.dayLabel.textContent = "第 5 日 · 六月廿五";
+    el.sceneTag.textContent = "燕王府 · 寝室";
+    renderBars();
+    showIntel("今日情报 · 六月廿五", "北平布政使张昺、都指挥使谢贵，今日入府问疾。随行二十余人皆带刀，长史葛诚陪行。");
+    play([
+      { who:"旁白", text:"正午。日头毒得能烤化屋瓦。", kind:"narr" },
+      { who:"张玉", role:"燕府护卫指挥", text:"殿下，人进二门了。" },
+      { who:"朱棣", role:"燕王", text:"火炉，抬进来。棉被，盖上。" },
+      { who:"张玉", role:"燕府护卫指挥", text:"殿下，这天气……" },
+      { who:"朱棣", role:"燕王", text:"越热，越真。" }
+    ], chooseDay5);
+  }
+
+  function chooseDay5(){
+    setLine("旁白", "", "他们到门口了。你演哪一出？", "narr");
+    choose([
+      { label:"盛夏围炉，裹被称寒", sub:"史实。最像真，也最没有退路", onPick:function(){ day5Act(0); } },
+      { label:"卧地不醒，任他们看", sub:"少说话，少破绽", onPick:function(){ day5Act(1); } },
+      { label:"突然清醒，与他们谈笑", sub:"赌一把，看能不能套出话来", onPick:function(){ day5Act(2); } }
+    ]);
+  }
+
+  function day5Act(k){
+    var line, de = 0, dp = 0;
+    if(k === 0){ de = -18; dp = 10; line = "你裹着棉被，围着一只烧得通红的火炉，牙齿磕得咯咯响：「冷……冷甚。」"; }
+    if(k === 1){ de = -10; dp = 4; line = "你躺在席上，睁着眼，不说话。张昺叫了三声，你才慢慢转头。"; }
+    if(k === 2){ de = 20; dp = 16; line = "你忽然坐起来，把被子一掀：「张大人，坐。北平的兵，你点得怎么样了？」"; }
+    S.exp += de; S.prep += dp; renderBars();
+    play([
+      { who:"旁白", text:line, kind:"narr" }
+    ], function(){
+      if(k === 0){ showShiliao("王盛夏围炉，摇颤曰：「寒甚。」", "《明通鉴》卷十二", "史实"); }
+      day5Probe();
+    });
+  }
+
+  function day5Probe(){
+    el.sceneTag.textContent = "燕王府 · 寝室";
+    play([
+      { who:"张昺", role:"北平布政使", text:"殿下这病，几时起的？" },
+      { who:"朱棣", role:"燕王", text:"（牙齿打颤）六月……初。" },
+      { who:"谢贵", role:"北平都指挥使", text:"殿下，去年入朝，您在南京说过一句话，臣还记得。" },
+      { who:"谢贵", role:"北平都指挥使", text:"您说：藩王守边，兵不可轻动。" },
+      { who:"张昺", role:"北平布政使", text:"殿下如今，还这么想么？" },
+      { who:"旁白", text:"这是个钩子。答得太清楚，你就是装的。", kind:"narr" }
+    ], function(){
+      setLine("旁白", "", "你怎么答？", "narr");
+      choose([
+        { label:"（喃喃）南京……南京有火。烧起来了。", sub:"答非所问，最像疯", onPick:function(){ day5Answer(0); } },
+        { label:"（清醒）藩王守边，兵自然不可轻动。", sub:"答得太明白——等于证明自己没病", onPick:function(){ day5Answer(1); } },
+        { label:"（猛地抓住谢贵手腕）你腰上那把刀，是给我的么？", sub:"反手一将，看他敢不敢接", onPick:function(){ day5Answer(2); } }
+      ]);
+    });
+  }
+
+  function day5Answer(k){
+    var line, dp = 0, de = 0;
+    if(k === 0){ de = -12; dp = 8; line = "你抓了一把灰往脸上抹：「火！南京的火！烧到北平来了！」张昺皱着眉，退了半步。"; }
+    if(k === 1){ de = 24; dp = 12; line = "你答得清清楚楚，一字不差。谢贵的手，按在了刀柄上。葛诚在门边，抬起了头。"; }
+    if(k === 2){ de = 14; dp = 18; line = "谢贵脸色一变，退了半步，拱手：「臣不敢。」——他退了，你就知道他还没接到拿人的令。"; }
+    S.exp += de; S.prep += dp; renderBars();
+    play([
+      { who:"旁白", text:line, kind:"narr" },
+      { who:"旁白", text:"准备度 +" + dp + "，暴露度 " + (de >= 0 ? "+" + de : de), kind:"narr" }
+    ], day5Night);
+  }
+
+  function day5Night(){
+    el.sceneTag.textContent = "燕王府 · 门廊";
+    play([
+      { who:"旁白", text:"人走了。葛诚最后一个出门，在门槛上停了一停。", kind:"narr" },
+      { who:"葛诚", role:"燕王府长史", text:"（回头，笑了一下）殿下好生养病。" },
+      { who:"旁白", text:"那句话很轻。轻得像一句嘱咐，也像一句告别。", kind:"narr" },
+      { who:"朱棣", role:"燕王", text:"（盯着关上的门）他知道。", kind:"mono" }
+    ], function(){
+      if(S.exp >= 100){ failNow(); return; }
+      setLine("旁白", "", "第五日过去了。你演得很好——好到有人开始不信了。", "narr");
+      choose([{ label:"进入第 6 日", onPick:function(){ startDay6(); } }]);
+    });
+  }
+
+  /* ---------------- 第 6 日 · 内奸指认 ---------------- */
+  function startDay6(){
+    el.intelBox.innerHTML = ""; el.shiliaoBox.innerHTML = "";
+    el.dayLabel.textContent = "第 6 日 · 六月廿六";
+    el.sceneTag.textContent = "燕王府 · 西角门";
+    renderBars();
+    play([
+      { who:"旁白", text:"天没亮，张玉在西角门等你。地上一串脚印，往巷子深处去了。", kind:"narr" },
+      { who:"张玉", role:"燕府护卫指挥", text:"昨夜三更，有人从这道门出去。回来时，鞋上沾着布政司后巷的泥。" },
+      { who:"朱棣", role:"燕王", text:"昨夜谁当值？" },
+      { who:"张玉", role:"燕府护卫指挥", text:"三个。长史葛诚，护卫卢振，还有朱能。" }
+    ], function(){
+      showIntel("今日情报 · 六月廿六", "府中有人向张昺递话，内容不详。此人昨夜三更出府，往返布政司后巷。");
+      play([
+        { who:"朱棣", role:"燕王", text:"三个人。一个内应，两个自己人。" },
+        { who:"姚广孝", role:"燕王府僧人", text:"抓错一个，剩下那个就再也抓不到了。" },
+        { who:"旁白", text:"这是你第一次，要在自己人里挑一个出来。", kind:"narr" }
+      ], chooseDay6);
+    });
+  }
+
+  function chooseDay6(){
+    setLine("旁白", "", "昨夜出府的人，是谁？", "narr");
+    choose([
+      { label:"葛诚", sub:"长史。朝廷派来的，读书人，最懂规矩", onPick:function(){ day6Pick("ge"); } },
+      { label:"卢振", sub:"护卫。管着府里的门禁", onPick:function(){ day6Pick("lu"); } },
+      { label:"朱能", sub:"护卫。跟了你十年，打仗不要命", onPick:function(){ day6Pick("zhu"); } }
+    ]);
+  }
+
+  function day6Pick(who){
+    var line, dp = 0, de = 0, right = false;
+    if(who === "ge"){ right = true; dp = 22; de = 4; line = "你叫葛诚来，只说了一句：「先生昨夜辛苦了。」他手里的茶盏，没有端稳。"; }
+    if(who === "lu"){ dp = 8; de = 18; line = "你拿下了卢振。拷了半夜，他只说：「殿下，门是我管的，人不是我放的。」——他说的是真话。"; }
+    if(who === "zhu"){ dp = -6; de = 22; line = "你疑了朱能。他跪在地上，把刀解下来放在你脚边：「殿下要杀，就杀。别疑。」"; }
+    S.prep += dp; S.exp += de; renderBars();
+    play([
+      { who:"旁白", text:line, kind:"narr" },
+      { who:"旁白", text:"准备度 " + (dp >= 0 ? "+" + dp : dp) + "，暴露度 +" + de, kind:"narr" }
+    ], function(){
+      if(right){ showShiliao("葛诚者，燕府长史也。尝密告张昺曰：「王本无恙，公等勿懈。」", "《明通鉴》卷十二", "史实"); }
+      else { showShiliao("府中内应不止一人。葛诚、卢振后皆为燕王所杀。", "《明史·成祖本纪》", "史实"); }
+      day6After(who, right);
+    });
+  }
+
+  function day6After(who, right){
+    if(right){
+      play([
+        { who:"朱棣", role:"燕王", text:"（把茶盏推过去）先生别慌。我还有用得着先生的地方。" },
+        { who:"葛诚", role:"燕王府长史", text:"……殿下说的是什么话。" },
+        { who:"朱棣", role:"燕王", text:"我说，先生明日替我写一封折子。就说我病得快死了。" }
+      ], function(){
+        setLine("旁白", "", "你要怎么处置他？", "narr");
+        choose([
+          { label:"留着，喂他假消息", sub:"反用内应。收益最大，风险也最大", onPick:function(){ day6Deal(0); } },
+          { label:"当场拿下，悄悄关起来", sub:"干净。但张昺很快会知道他不见了", onPick:function(){ day6Deal(1); } }
+        ]);
+      });
+      return;
+    }
+    play([
+      { who:"姚广孝", role:"燕王府僧人", text:"殿下，抓错了。" },
+      { who:"朱棣", role:"燕王", text:"我知道。" },
+      { who:"姚广孝", role:"燕王府僧人", text:"那真正的那个人，今夜还会出去。" }
+    ], day6End);
+  }
+
+  function day6Deal(k){
+    var line, dp = 0, de = 0;
+    if(k === 0){ dp = 24; de = 10; line = "你让他写折子。他写了。折子里说你病入膏肓——只有一件事他没写：这折子是你让他写的。"; }
+    if(k === 1){ dp = 12; de = 20; line = "你把他关进后院的空屋，对外只说长史病了。张昺第三天就派人来问。"; }
+    S.prep += dp; S.exp += de; renderBars();
+    play([
+      { who:"旁白", text:line, kind:"narr" },
+      { who:"旁白", text:"准备度 +" + dp + "，暴露度 +" + de, kind:"narr" }
+    ], day6End);
+  }
+
+  function day6End(){
+    if(S.exp >= 100){ failNow(); return; }
+    setLine("旁白", "", "第六日过去了。这座府里，你开始数得清有哪几双眼睛。", "narr");
+    choose([{ label:"进入第 7 日", onPick:function(){ startDay7(); } }]);
+  }
+
+  /* ---------------- 第 7 日 · 使者反噬 ---------------- */
+  function startDay7(){
+    el.intelBox.innerHTML = ""; el.shiliaoBox.innerHTML = "";
+    el.dayLabel.textContent = "第 7 日 · 六月廿七";
+    el.sceneTag.textContent = "燕王府 · 后堂";
+    renderBars();
+    play([
+      { who:"旁白", text:"你派去南京的使者，走了十二天。", kind:"narr" },
+      { who:"张玉", role:"燕府护卫指挥", text:"殿下，人回来了。可回来的，不是他。" },
+      { who:"朱棣", role:"燕王", text:"什么意思？" },
+      { who:"张玉", role:"燕府护卫指挥", text:"齐泰亲自问的话。他供了。说府里夜里有人打铁，说后苑养了几百只鹅。" }
+    ], function(){
+      showIntel("今日情报 · 六月廿七", "燕使入京，为齐泰所讯，供出燕府异状。朝廷已密令北平布政司、都司，严加察探。");
+      play([
+        { who:"姚广孝", role:"燕王府僧人", text:"殿下，从今日起，您说的每句话，都会有人替他再说一遍。" },
+        { who:"朱棣", role:"燕王", text:"那就不说。" }
+      ], chooseDay7);
+    });
+  }
+
+  function chooseDay7(){
+    setLine("旁白", "", "使者已经开口了。这一步，怎么收？", "narr");
+    choose([
+      { label:"再派人打点，把人捞出来", sub:"花钱买回一张嘴。可能买到，也可能一起陷进去", onPick:function(){ day7Act(0); } },
+      { label:"断尾：对外说此人早被逐出府", sub:"一刀切断。干净，但朝廷不会信", onPick:function(){ day7Act(1); } },
+      { label:"什么都不做，病得更重", sub:"示弱到底。最像真的，也最被动", onPick:function(){ day7Act(2); } }
+    ]);
+  }
+
+  function day7Act(k){
+    var line, dp = 0, de = 0;
+    if(k === 0){ dp = 14; de = 16; line = "你托城里的盐商，辗转递了三百两进去。三天后，那人「病死」在狱里——死人才不会说第二遍。"; }
+    if(k === 1){ dp = 6; de = 10; line = "你在府门口当众骂了他一顿，说他偷东西被逐。围观的人散了，张昺的人没散。"; }
+    if(k === 2){ dp = 2; de = -8; line = "你什么都没做。第二天，街上的小孩都会唱了：「燕王爷，炉边坐，六月里，喊冷哦。」"; }
+    S.prep += dp; S.exp += de; renderBars();
+    play([
+      { who:"旁白", text:line, kind:"narr" },
+      { who:"旁白", text:"准备度 +" + dp + "，暴露度 " + (de >= 0 ? "+" + de : de), kind:"narr" }
+    ], day7Night);
+  }
+
+  function day7Night(){
+    el.sceneTag.textContent = "燕王府 · 后苑";
+    play([
+      { who:"旁白", text:"后苑的鹅又叫起来了。铁砧的声音，一下，一下，藏在翅膀底下。", kind:"narr" },
+      { who:"姚广孝", role:"燕王府僧人", text:"殿下，七日了。" },
+      { who:"朱棣", role:"燕王", text:"还剩七日。" },
+      { who:"姚广孝", role:"燕王府僧人", text:"七日之后，您要么坐在那把椅子上，要么挂在这座城门上。" },
+      { who:"朱棣", role:"燕王", text:"（笑）和尚，你倒会说话。" }
+    ], function(){
+      if(S.exp >= 100){ failNow(); return; }
+      sliceEnd();
+    });
+  }
+
+  function sliceEnd(){
+    el.sceneTag.textContent = "七日切片 · 结束";
+    play([
+      { who:"旁白", text:"七天过去了。你还活着，北平还在你手里。", kind:"narr" },
+      { who:"朱棣", role:"燕王", text:"还有七天。", kind:"mono" }
+    ], function(){
+      setLine("旁白", "", "七日切片完成。暴露度 " + Math.round(S.exp) + " ／ 准备度 " + Math.round(S.prep) + "（十四日目标 " + PREP_GOAL + "，你已走到一半上下）。正式版从这里接着走到七月初四：密旨、张信倒戈、八百勇士入卫、西瓜宴。", "narr");
+      var opts = [
+        { label:"重新开始", ghost:true, onPick:function(){ location.reload(); } },
+        { label:"看看这七日的史实脉络", ghost:true, onPick:function(){
+          showShiliao("（六月）己酉，燕山百户倪亮上变……王遂称疾笃，佯狂走呼市中，夺酒食，语多妄乱，或卧土壤弥日不苏。张昺、谢贵入问疾，王盛夏围炉，摇颤曰「寒甚」。葛诚密告昺曰：「王本无恙，公等勿懈。」", "《明通鉴》卷十二", "史实");
+          choose(opts);
+        }}
+      ];
+      choose(opts);
     });
   }
 

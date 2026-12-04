@@ -1,0 +1,9 @@
+# 默认负责人
+*       @Elisabeth15501
+
+# 游戏本体与冒烟测试：改动需格外小心
+/index.html               @Elisabeth15501
+/scripts/playtest.js      @Elisabeth15501
+
+# 史料相关：任何改动都需过考据
+/docs/01-历史考据.md       @Elisabeth15501

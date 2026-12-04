@@ -3,6 +3,10 @@
 > 一款以「靖难之役前十四天」为背景的**沉浸式历史生存解谜**游戏。
 > 你是燕王朱棣。皇帝是你的侄子，他已经废了五个叔叔，下一个是你。
 
+[![冒烟测试](https://github.com/Elisabeth15501/Judys-bizarre-adventure/actions/workflows/smoke.yml/badge.svg)](https://github.com/Elisabeth15501/Judys-bizarre-adventure/actions/workflows/smoke.yml)
+
+**线上试玩**：<https://elisabeth15501.github.io/Judys-bizarre-adventure/>
+
 ---
 
 ## 这是什么
@@ -71,7 +75,8 @@ npx serve .
 Judys-bizarre-adventure/
 ├── index.html                 # 游戏本体（单文件，双击也能玩）
 ├── scripts/
-│   └── serve.py               # 本地开发服务器（Python 标准库）
+│   ├── serve.py               # 本地开发服务器（Python 标准库）
+│   └── playtest.js            # 冒烟测试：驱动原型走完三条分支
 ├── docs/                      # 策划与考据文档
 │   ├── 00-总览与决策指南.md
 │   ├── 01-历史考据.md
@@ -79,7 +84,13 @@ Judys-bizarre-adventure/
 │   ├── 03-方案E-市井推理.md
 │   ├── 04-方案F-王府密室解谜.md
 │   ├── 06-核心玩法-D+E融合.md
-│   └── 07-对话框脚本-第1至3日.md
+│   ├── 07-对话框脚本-第1至3日.md
+│   └── 08-对话框脚本-第4至7日.md
+├── .github/
+│   ├── ISSUE_TEMPLATE/        # 缺陷 / 剧情提案模板
+│   ├── workflows/smoke.yml    # 每次推送自动跑冒烟测试
+│   ├── PULL_REQUEST_TEMPLATE.md
+│   └── CODEOWNERS
 ├── dev.bat                    # Windows 一键启动
 ├── dev.sh                     # macOS / Linux 一键启动
 ├── requirements.txt           # Python 依赖说明（无第三方依赖）
@@ -94,9 +105,35 @@ Judys-bizarre-adventure/
 |---|---|
 | 历史考据 | 已完成（见 `docs/01-历史考据.md`） |
 | 核心玩法（D+E 融合） | 已完成（见 `docs/06-核心玩法-D+E融合.md`） |
-| 可点击原型 | 第 1–3 日可玩（`index.html`） |
-| 第 4–14 日 | 待开发 |
-| 数值平衡 | 待原型跑通过率后收敛 |
+| 可点击原型 | **第 1–7 日可玩**（`index.html`，v0.3） |
+| 第 8–14 日 | 待开发 |
+| 数值平衡 | 已有初步标定，待实机跑通过率后收敛 |
+
+### 已实现的七天，玩法各不相同
+
+| 日 | 史实锚点 | 玩家面对的问题 |
+|---|---|---|
+| 1 | 倪谅告变 | 第一次上街，学怎么演 |
+| 2 | 于谅、周铎瘐死 | 今天要不要和昨天演得一样 |
+| 3 | 湘王阖宫自焚 | 借丧事演疯，还是照旧 |
+| 4 | 抽调三护卫三千人 | **交兵 / 拖 / 藏**，这是第一次真两难 |
+| 5 | 张昺谢贵探病、盛夏围炉 | 当面被试探，一句话答错就露 |
+| 6 | 葛诚密告 | **在三个自己人里指认内应**（方案 E 的证据链） |
+| 7 | 燕使入京被齐泰所讯 | 使者开口之后，怎么收尾 |
+
+准备度按**十四日目标 300** 标定，七日走完大约在一半上下。
+
+---
+
+## 跑一次冒烟测试
+
+改完剧情后，先跑这个再提交：
+
+```bash
+node scripts/playtest.js
+```
+
+它会用最小 DOM 桩驱动 `index.html`，按三种策略各走一遍，确认从第 1 日能点到切片结尾。退出码非 0 就说明链路断了——CI 也会跑同一份。
 
 ---
 
@@ -106,10 +143,11 @@ Judys-bizarre-adventure/
 
 要点：
 
-1. **不要直接改 `main`**，开分支 → Pull Request。
+1. **不要直接改 `main`**，开分支 → Pull Request；`main` 已开分支保护，需 1 个 review。
 2. 剧情、数值改动请同步更新 `docs/` 下对应文档。
 3. 所有历史信息必须带三级标注：`【史实】／【争议】／【演绎】`。
-4. 提交前用 `python scripts/serve.py` 本地跑一遍。
+4. 提交前跑 `node scripts/playtest.js` 和 `python scripts/serve.py`。
+5. 提 Issue 用模板：缺陷走「缺陷报告」，加剧情走「剧情 / 史料提案」（会强制填史料依据）。
 
 ---
 

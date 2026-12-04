@@ -1,0 +1,71 @@
+name: 剧情 / 史料提案
+description: 新增或修改某一天的剧情、对白、史实标注
+title: "[剧情] "
+labels: ["story"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        本项目对史料有硬要求，写提案前请先读 `docs/01-历史考据.md`。
+        三个原则：**不改历史结论**、**不虚构关键史实**、**每条史实标明等级**。
+
+  - type: dropdown
+    id: day
+    attributes:
+      label: 涉及哪一天
+      options:
+        - 第 1 日
+        - 第 2 日
+        - 第 3 日
+        - 第 4 日
+        - 第 5 日
+        - 第 6 日
+        - 第 7 日
+        - 第 8–14 日（尚未实现）
+        - 跨日 / 全局设定
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 提案内容
+      description: 写清楚场景、人物、玩家要做的选择，以及选择带来的后果。
+      placeholder: |
+        第 5 日夜里，加一场葛诚与卢振在廊下的私语。
+        玩家若前一日选过「大疯」，这里能偷听到「王爷今日露了破绽」。
+    validations:
+      required: true
+
+  - type: textarea
+    id: source
+    attributes:
+      label: 史实依据
+      description: 有出处的，写书名卷次 + 原文；纯演绎的，直接写「无，属演绎」。
+      placeholder: |
+        《明通鉴》卷十二：「葛诚密告昺曰：王本无恙，公等勿懈。」
+    validations:
+      required: true
+
+  - type: dropdown
+    id: level
+    attributes:
+      label: 这条内容属于哪一级
+      options:
+        - 史实（有明确出处，可与原文对照）
+        - 争议（史料有冲突，或出自晚出文献）
+        - 演绎（为玩法需要虚构，游戏内会标注）
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: 提交前自查
+      options:
+        - label: 没有改动历史结论（朱棣起兵成功、建文下落不明）
+          required: true
+        - label: 没有加入晚明才有的市井元素（灯市口、棋盘街书市、成化瓷等）
+          required: true
+        - label: 没有渲染血腥或猎奇细节
+          required: true
