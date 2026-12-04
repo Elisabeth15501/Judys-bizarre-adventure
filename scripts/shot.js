@@ -33,6 +33,7 @@ const DRIVER = `
           // 场景覆盖放在最后：点了"开始"之后 startDay1 会把场景重置回燕王府
           if(CFG.scene && window.BB && BB.setScene) BB.setScene(CFG.scene);
           if(CFG.text){ var tx=document.getElementById("text"); if(tx) tx.textContent=CFG.text; }
+          if(CFG.inject){ var cs=document.getElementById("choices"); if(cs) cs.innerHTML=CFG.inject; }
         }, 30);
       }catch(e){ document.title = "ERR " + e.message; }
     }, 60);
@@ -45,7 +46,10 @@ const SHOTS = [
   { name: "01-title", cfg: {} },
   { name: "02-palace", cfg: { start: true, steps: 3 } },
   { name: "03-street-day-choices", cfg: { start: true, steps: 11 } },
-  { name: "04-street-night", cfg: { start: true, steps: 2, scene: "第 1 日结束", text: "第一日过去了。你还活着。" } }
+  { name: "04-street-night", cfg: { start: true, steps: 2, scene: "第 1 日结束", text: "第一日过去了。你还活着。" } },
+  // 结局那枚"重新开始"是 .ghost（灰调按钮），日常流程里看不到，单独拍一张验收
+  { name: "05-ghost", cfg: { start: true, steps: 2, scene: "结局 · 被识破", text: "这一日，你被识破了。",
+      inject: '<button class="ch ghost"><span class="ch-b">重新开始<small>回到清晨</small></span></button>' } }
 ];
 
 if (!fs.existsSync(OUT)) fs.mkdirSync(OUT, { recursive: true });
