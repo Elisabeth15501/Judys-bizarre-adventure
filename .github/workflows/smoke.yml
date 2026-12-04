@@ -44,3 +44,6 @@ jobs:
 
       - name: 小游戏点击链路（验引／听书）
         run: node scripts/minigame-test.js
+
+      - name: 小游戏接进主线后端到端（真点覆盖层）
+        run: node scripts/inline-minigame-test.js

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>北平十四日 · 可点击原型 v0.3</title>
+<title>北平十四日 · 可点击原型 v0.4</title>
 <style>
   :root{
     --qing:#8FB5B0; --deep:#5E8C8A; --fen:#DDE9E5; --yue:#EFF5F3;
@@ -112,6 +112,84 @@
   .modal h1{font-size:22px; letter-spacing:4px; color:var(--deep); margin-bottom:6px}
   .modal p{font-size:13px; line-height:1.8; color:#3d5a57; margin:10px 0}
   .modal .btn{margin-top:16px; text-align:center}
+  /* ---- 小游戏覆盖层 ---- */
+  .mg-overlay{
+    position:fixed; inset:0; z-index:80; background:rgba(31,59,58,.62);
+    display:none; align-items:center; justify-content:center; padding:14px;
+  }
+  .mg-overlay.show{display:flex}
+  .mg-sheet{
+    width:100%; max-width:780px; max-height:92vh; overflow-y:auto;
+    background:var(--paper); border-radius:14px; padding:20px 22px 24px;
+    box-shadow:0 26px 60px rgba(0,0,0,.32);
+  }
+  .mg-head{margin-bottom:12px}
+  .mg-head h2{font-size:16px; font-weight:600; color:var(--deep); letter-spacing:1px; margin-bottom:5px}
+  .mg-head p{font-size:12.5px; line-height:1.75; color:var(--muted)}
+  .mg-grid{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+  @media(max-width:680px){ .mg-grid{grid-template-columns:1fr} }
+  .mg-yin{
+    background:#EDE7D6; border:1px solid #D6CFBB; border-radius:4px;
+    padding:18px 20px 26px; position:relative;
+    font-family:"Songti SC","SimSun",Georgia,serif;
+  }
+  .mg-yin::before{content:"路 引"; position:absolute; top:8px; right:12px; font-size:11px; letter-spacing:4px; color:#8A8578}
+  .mg-yin-row{display:flex; gap:10px; padding:5px 0; border-bottom:1px dotted #DED7C2}
+  .mg-yin-row:last-of-type{border-bottom:0}
+  .mg-yin-k{color:#8A8578; font-size:12px; min-width:52px; letter-spacing:1px}
+  .mg-yin-v{font-size:14px; letter-spacing:1px}
+  .mg-yin-v em{font-style:normal; border-bottom:1px solid var(--zhi); padding-bottom:1px}
+  .mg-seal{position:absolute; right:18px; bottom:18px; width:50px; height:50px; border:2px solid var(--zhi); border-radius:2px; overflow:hidden; transform:rotate(-6deg); opacity:.8}
+  .mg-seal span{position:absolute; left:-22px; top:9px; font-size:14px; color:var(--zhi); white-space:nowrap; font-family:"Songti SC",serif}
+  .mg-seal-note{position:absolute; right:18px; bottom:2px; font-size:10px; color:#8A8578}
+  .mg-cards{display:flex; flex-direction:column; gap:7px}
+  .mg-card{border:1px solid #D6CFBB; border-radius:6px; background:#FBF8EF; padding:9px 13px; cursor:pointer; transition:border-color .12s}
+  .mg-card:hover{border-color:var(--qing)}
+  .mg-card-hd{display:flex; justify-content:space-between; align-items:center}
+  .mg-card-name{font-size:13.5px; font-weight:500}
+  .mg-card-tag{font-size:11.5px; color:var(--muted)}
+  .mg-card-body{display:none; margin-top:7px; padding-top:7px; border-top:1px dashed #D6CFBB; font-size:12.5px; color:#4A463E; line-height:1.7}
+  .mg-card.open{border-color:var(--qing)}
+  .mg-card.open .mg-card-body{display:block}
+  .mg-card.marked{border-color:#4A7C59; background:#F0F5EC}
+  .mg-card.marked .mg-card-tag{color:#4A7C59}
+  .mg-card.bad{border-color:var(--zhi); background:#F8EFEC}
+  .mg-card.bad .mg-card-tag{color:var(--zhi)}
+  .mg-card.off{opacity:.45}
+  .mg-btnrow{display:flex; gap:8px; margin-top:9px; flex-wrap:wrap}
+  .mg-btn{
+    font:inherit; font-size:12.5px; padding:6px 13px; border-radius:5px;
+    border:1px solid #D6CFBB; background:#fff; color:var(--ink); cursor:pointer; transition:.12s;
+  }
+  .mg-btn:hover{border-color:var(--deep); color:var(--deep)}
+  .mg-btn.primary{background:var(--deep); color:#fff; border-color:var(--deep)}
+  .mg-btn.primary:hover{filter:brightness(1.08)}
+  .mg-btn.ghost{background:transparent; color:var(--muted)}
+  .mg-status{
+    margin-top:14px; padding:9px 13px; background:#FBF8EF; border:1px solid #D6CFBB;
+    border-radius:6px; display:flex; justify-content:space-between; align-items:center;
+    gap:10px; font-size:12.5px; flex-wrap:wrap;
+  }
+  .mg-status b{color:var(--deep)}
+  .mg-box{background:#FBF8EF; border:1px solid #D6CFBB; border-radius:6px; padding:14px 16px; min-height:240px; max-height:42vh; overflow-y:auto}
+  .mg-line{display:flex; gap:9px; align-items:flex-start; padding:6px 0; border-bottom:1px dotted #E4DDCA}
+  .mg-line:last-child{border-bottom:0}
+  .mg-dot{flex:0 0 auto; width:13px; height:13px; border-radius:50%; border:1px solid var(--muted); margin-top:6px; cursor:pointer; background:transparent}
+  .mg-dot.on{background:var(--gold); border-color:var(--gold)}
+  .mg-txt{flex:1; font-size:13px; line-height:1.75}
+  .mg-result{border:1px solid var(--deep); border-radius:8px; padding:15px 17px; background:#F1F5F2; margin-top:12px}
+  .mg-result h3{font-size:14.5px; margin-bottom:8px; font-weight:600; color:var(--deep)}
+  .mg-result p{margin:7px 0; font-size:13px; line-height:1.8}
+  .mg-result.fail{border-color:var(--zhi); background:#F8EFEC}
+  .mg-result.fail h3{color:var(--zhi)}
+  .mg-kv{display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin:8px 0}
+  .mg-kv b{color:var(--ink)}
+  .mg-shiliao{margin-top:12px; border-left:3px solid #A6A14A; padding:9px 12px; background:#F7F3E4; font-family:"Songti SC",serif; font-size:12px; color:#4A463E; line-height:1.75}
+  .mg-shiliao .src{color:#8A8578; font-size:11px; margin-top:5px}
+  .mg-badge{display:inline-block; font-size:10px; padding:1px 6px; border-radius:3px; background:var(--deep); color:#fff; margin-right:5px}
+  .mg-badge.deb{background:#A6A14A}
+  .mg-badge.ded{background:#8A6A4A}
+  .mg-hint{font-size:11.5px; color:var(--muted); margin-top:8px}
   .hidden{display:none !important}
   @media(max-width:640px){
     .app{max-width:none}
@@ -127,8 +205,8 @@
     <p style="color:var(--tu);letter-spacing:1px">建文元年 · 起兵前十四天</p>
     <p>你是燕王朱棣。皇帝是你的侄子，他已经废了五个叔叔，下一个是你。</p>
     <p>你唯一能做的，是在北平的街上装疯——但这座城里到处是眼睛。每天你会收到一条来自全国的消息，它决定你今天该怎么演。</p>
-    <p style="font-size:12px;color:var(--muted)">玩法：读情报 → 选地点与表演 → 入夜被试探 → 判断消息真假。判断错了，可能当天就被识破。</p>
-    <p style="font-size:12px;color:var(--muted)">当前版本可玩第 1–7 日（共 14 日）。</p>
+    <p style="font-size:12px;color:var(--muted)">玩法：读情报 → 选地点与表演 → 市井查证（小游戏）→ 入夜被试探 → 判断消息真假。判断错了，可能当天就被识破。</p>
+    <p style="font-size:12px;color:var(--muted)">当前版本可玩第 1–7 日（共 14 日）。第 2 日《验引》、第 3 日《听书》为可玩小游戏。</p>
     <button class="btn" id="startBtn">开始第一日</button>
   </div>
 </div>
@@ -167,7 +245,12 @@
 (function(){
   "use strict";
 
-  var S = { day:1, exp:0, prep:0, node:null, act:null };
+  /* clues：已获得的线索 id（第 6 日读证据卡）
+     storyteller：0 未解锁 / 1 弱化版 / 2 已解锁「按说书人说的演」 */
+  var S = { day:1, exp:0, prep:0, node:null, act:null, clues:{}, storyteller:0 };
+
+  /* 调试与测试钩子：scripts/playtest.js 用它跳过小游戏；也方便在控制台看状态 */
+  window.BB = { S:S, mgCalls:0, autopass:null };
 
   /* 准备度按十四日目标标定：七日切片走到一半上下，进度条才不会一开场就满 */
   var PREP_GOAL = 300;
@@ -238,6 +321,403 @@
       el.choices.appendChild(b);
     });
   }
+
+  /* ==================== 小游戏层 ==================== */
+  /* 对外只暴露 runMinigame(id, cb)。小游戏内部怎么玩，主流程不知道。
+     铁律：找不到实现就静默回调，任何情况下不能让玩家卡在无路可走的地方。 */
+
+  var mgOverlay = null;
+
+  function mEl(cls, html){
+    var d = document.createElement("div");
+    if(cls) d.className = cls;
+    if(html != null) d.innerHTML = html;
+    return d;
+  }
+
+  function mBtn(label, cls, fn){
+    var b = document.createElement("button");
+    b.className = "mg-btn" + (cls ? " " + cls : "");
+    b.textContent = label;
+    b.addEventListener("click", function(e){
+      if(e && e.stopPropagation) e.stopPropagation();
+      fn();
+    });
+    return b;
+  }
+
+  function showMgLayer(node){
+    if(!mgOverlay){
+      mgOverlay = document.createElement("div");
+      mgOverlay.id = "mgOverlay";
+      mgOverlay.className = "mg-overlay";
+      document.body.appendChild(mgOverlay);
+    }
+    mgOverlay.innerHTML = "";
+    var sheet = mEl("mg-sheet");
+    sheet.appendChild(node);
+    mgOverlay.appendChild(sheet);
+    mgOverlay.classList.add("show");
+  }
+
+  function hideMgLayer(){ if(mgOverlay) mgOverlay.classList.remove("show"); }
+
+  var MINIGAMES = {};
+
+  /* 线索字典：id → 展示用文本（第 6 日证据卡读它） */
+  var CLUE_INFO = {
+    "spy-fake-yin":          { text:"那青衣人的路引是假的——半印是后补的", tag:"内应" },
+    "spy-waiting":          { text:"他引上期限早过，却仍滞留北平——在等话", tag:"内应" },
+    "spy-suspicious":       { text:"青衣人有问题，但指不出哪里", tag:"软线索" },
+    "storyteller-method":   { text:"瓦子说书人教的三个装病法子，你记住了", tag:"本事" },
+    "storyteller-method-weak": { text:"说书人的话，你只听懂了一半", tag:"本事" }
+  };
+
+  function runMinigame(id, cb){
+    if(window.BB) window.BB.mgCalls++;
+    if(window.BB && window.BB.autopass){
+      cb({ pass:true, clues:["spy-fake-yin","spy-waiting","storyteller-method"], exp:0, prep:10, storyteller:2 });
+      return;
+    }
+    var spec = MINIGAMES[id];
+    if(!spec || typeof spec.render !== "function"){
+      cb({ pass:false, clues:[], exp:0, prep:0 });
+      return;
+    }
+    var finished = false;
+    showMgLayer(spec.render(function(r){
+      if(finished) return;
+      finished = true;
+      hideMgLayer();
+      cb(r || { pass:false, clues:[], exp:0, prep:0 });
+    }));
+  }
+
+  /* ---------- 甲 ·《验引》（第 2 日） ---------- */
+  var YIN_CARDS = [
+    { id:"height", label:"身长", detail:"这人比你矮半个头。你七尺有余，他站直了也只到你眉骨。",
+      conflict:true, why:"引上写「身长五尺三寸」，差得太远。体貌是路引必填项，不是随便写的。" },
+    { id:"face", label:"年貌", detail:"面色发黄，看着四十出头，须也不多。",
+      conflict:false, why:"引上写「年三十七、面色紫棠」，紫棠本就是深色。路上风霜会让人显老——这条对不上，但你没法证明。" },
+    { id:"hand", label:"手", detail:"虎口和食指内侧一层厚茧，指甲短。",
+      conflict:true, why:"引上写「贩绢为业」。搬绢磨的是掌心，不是虎口——那是握刀的茧。" },
+    { id:"seal", label:"印", detail:"半方印。印色浮在纸面上，边缘字口发糊。",
+      conflict:true, why:"路引是半印勘合，官库存另一半，归程要缴销比对。真印吃进纸里，假印只在纸面——这方印是后补的。" },
+    { id:"date", label:"期限", detail:"引上写「限五月内回」。",
+      conflict:true, why:"今日是建文元年六月廿二。这张引过期一个月了——他早该走了，却没走。" }
+  ];
+
+  MINIGAMES["yan-yin"] = {
+    render: function(done){
+      var wrap = mEl();
+      wrap.appendChild(mEl("mg-head",
+        "<h2>甲 ·《验引》｜巷口盘查</h2>" +
+        "<p>张玉把人堵在巷口。你借口盘查，翻他的路引。<b>五处可疑，找出三处即通过。</b>点开一张卡看细节，再决定记下还是划掉。</p>"));
+
+      var st = { found:0, wrong:0, chances:2, retried:false };
+      var grid = mEl("mg-grid");
+
+      var yin = mEl("mg-yin");
+      yin.innerHTML =
+        '<div class="mg-yin-row"><span class="mg-yin-k">籍贯</span><span class="mg-yin-v">虹县 十四都 王二</span></div>' +
+        '<div class="mg-yin-row"><span class="mg-yin-k">年</span><span class="mg-yin-v">三十七</span></div>' +
+        '<div class="mg-yin-row"><span class="mg-yin-k">身长</span><span class="mg-yin-v"><em>五尺三寸</em></span></div>' +
+        '<div class="mg-yin-row"><span class="mg-yin-k">面色</span><span class="mg-yin-v">紫棠 · 微须</span></div>' +
+        '<div class="mg-yin-row"><span class="mg-yin-k">执业</span><span class="mg-yin-v"><em>贩绢为业</em></span></div>' +
+        '<div class="mg-yin-row"><span class="mg-yin-k">去处</span><span class="mg-yin-v">往北平府</span></div>' +
+        '<div class="mg-yin-row"><span class="mg-yin-k">期限</span><span class="mg-yin-v"><em>限五月内回</em></span></div>' +
+        '<div class="mg-yin-row"><span class="mg-yin-k">行李</span><span class="mg-yin-v">绢十匹</span></div>' +
+        '<div class="mg-seal"><span>北平府印</span></div>' +
+        '<div class="mg-seal-note">（半印）</div>';
+      grid.appendChild(yin);
+
+      var cardsEl = mEl("mg-cards");
+      var rightCol = mEl();
+      rightCol.appendChild(cardsEl);
+      grid.appendChild(rightCol);
+
+      var statusEl = mEl("mg-status");
+      var resultEl = mEl("");
+
+      function update(){
+        statusEl.innerHTML =
+          "已记 <b>" + st.found + "</b> 处矛盾　·　疏忽余量 <b>" + st.chances + "</b> 次" +
+          "<span style='font-size:11px;color:#8A8578'>（记错、或误划一条真线索，都占一次）</span>";
+        if(st.found >= 3 && !statusEl.querySelector(".settle")){
+          var s = mBtn("收手结算 · 已记 " + st.found + " 处", "primary", function(){ settle(st.found); });
+          s.className += " settle";
+          statusEl.appendChild(s);
+        }
+      }
+
+      function judge(card, c){
+        if(card.classList.contains("marked") || card.classList.contains("bad") || card.classList.contains("off")) return;
+        card.classList.remove("open");
+        var tag = card.querySelector(".mg-card-tag");
+        if(c.conflict){
+          card.classList.add("marked");
+          tag.textContent = "已记矛盾";
+          st.found++;
+        } else {
+          card.classList.add("bad");
+          tag.textContent = "对不上，但没法证明";
+          st.wrong++;
+          st.chances--;
+          card.querySelector(".mg-card-body").appendChild(
+            mEl("", "<span style='color:#B96A62;display:block;margin-top:6px'>" + c.why + "</span>"));
+        }
+        if(st.chances <= 0 && st.found < 3) return fail();
+        update();
+      }
+
+      function skip(card, c){
+        if(card.classList.contains("marked") || card.classList.contains("bad") || card.classList.contains("off")) return;
+        card.classList.remove("open");
+        card.classList.add("off");
+        var tag = card.querySelector(".mg-card-tag");
+        if(c.conflict){
+          tag.textContent = "划掉了——本是对的";
+          st.wrong++;
+          st.chances--;
+          if(st.chances <= 0 && st.found < 3) return fail();
+        } else {
+          tag.textContent = "划掉，对的";
+        }
+        update();
+      }
+
+      YIN_CARDS.forEach(function(c){
+        var card = mEl("mg-card");
+        card.innerHTML =
+          '<div class="mg-card-hd"><span class="mg-card-name">' + c.label + '</span>' +
+          '<span class="mg-card-tag">未验</span></div>' +
+          '<div class="mg-card-body">' + c.detail + '<div class="mg-btnrow"></div></div>';
+        var row = card.querySelector(".mg-btnrow");
+        row.appendChild(mBtn("记下矛盾", "primary", function(){ judge(card, c); }));
+        row.appendChild(mBtn("划掉", "ghost", function(){ skip(card, c); }));
+        card.addEventListener("click", function(){
+          if(card.classList.contains("marked") || card.classList.contains("bad") || card.classList.contains("off")) return;
+          var wasOpen = card.classList.contains("open");
+          Array.prototype.forEach.call(cardsEl.children, function(x){ x.classList.remove("open"); });
+          if(!wasOpen) card.classList.add("open");
+        });
+        cardsEl.appendChild(card);
+      });
+
+      wrap.appendChild(grid);
+      wrap.appendChild(statusEl);
+      wrap.appendChild(resultEl);
+
+      function fail(){
+        if(!st.retried) return showRetry();
+        settle(0);
+      }
+
+      function showRetry(){
+        resultEl.innerHTML = "";
+        var box = mEl("mg-result fail");
+        box.appendChild(mEl("", "<h3>盘查失败</h3>"));
+        box.appendChild(mEl("", "<p>你连错两处，张玉的手已经按在刀上了。那人反倒笑了：「王驾查得仔细。」</p>" +
+          "<p>你只能说：「滚。」他走了。你什么也没查出来，只知道——他在看你。</p>"));
+        var row = mEl("mg-btnrow");
+        row.appendChild(mBtn("再查一遍（暴露度 +5）", "primary", function(){
+          st.retried = true; st.chances = 2; st.wrong = 0;
+          Array.prototype.forEach.call(cardsEl.children, function(x){
+            x.className = "mg-card";
+            x.querySelector(".mg-card-tag").textContent = "未验";
+          });
+          resultEl.innerHTML = "";
+          var s = statusEl.querySelector(".settle"); if(s) s.remove();
+          update();
+        }));
+        row.appendChild(mBtn("不查了，走", "ghost", function(){ settle(0); }));
+        box.appendChild(row);
+        resultEl.appendChild(box);
+      }
+
+      function settle(found){
+        var pass = found >= 3;
+        resultEl.innerHTML = "";
+        var box = mEl("mg-result" + (pass ? "" : " fail"));
+        box.appendChild(mEl("", "<h3>" + (pass ? "你查出了他的底" : "这一趟白查") + "</h3>"));
+
+        var res;
+        if(pass){
+          var lines = [];
+          lines.push("▲ 那半方印是浮在纸上的。真印吃进纸里，假印只在纸面。");
+          lines.push("【朱棣｜燕王】印是后补的。官库里那半方，对不上。");
+          if(found >= 4){
+            lines.push("▲ 引上写「限五月内回」。今日六月廿二。他早该走了。");
+            lines.push("【朱棣｜燕王】不走的探子，是在等话。");
+          }
+          lines.push("▲ 你忽然明白：他不是来看你疯的。他是来等你「不疯」的。");
+          box.appendChild(mEl("", "<p>" + lines.join("<br>") + "</p>"));
+          res = {
+            pass:true,
+            clues: found >= 4 ? ["spy-fake-yin","spy-waiting"] : ["spy-fake-yin"],
+            exp: st.retried ? 5 : 0,
+            prep: found >= 4 ? (st.retried ? 13 : 15) : (st.retried ? 8 : 10)
+          };
+          box.appendChild(mEl("mg-kv",
+            "<span>线索 <b>" + (found >= 4 ? "假路引 ＋ 滞留待命" : "假路引") + "</b></span>" +
+            "<span>准备度 <b>+" + res.prep + "</b></span>" +
+            "<span>暴露度 <b>+" + res.exp + "</b></span>" +
+            "<span>第 6 日证据卡 <b>＋" + (found >= 4 ? 2 : 1) + "</b></span>"));
+        } else {
+          box.appendChild(mEl("", "<p>你只知道这人不对，却指不出哪里不对。<br>没有凭据的怀疑，在自己人面前说不出口。</p>"));
+          res = { pass:false, clues:["spy-suspicious"], exp:12, prep:3 };
+          box.appendChild(mEl("mg-kv",
+            "<span>线索 <b>软（此人有问题）</b></span>" +
+            "<span>暴露度 <b>+12</b></span>"));
+        }
+
+        box.appendChild(mEl("mg-shiliao",
+          '<span class="mg-badge">史实</span>凡军民出百里之外不给引者，军以逃军论，民以私度关津论。无文引私度关津者，杖八十。' +
+          '<div class="src">——《大明律·兵律·关津》</div>' +
+          '<div style="margin-top:9px"><span class="mg-badge">史实</span>路引由本人所在地官衙具写，填明籍贯、年龄、职业、身高、相貌、路线与旅行目的；采用半印勘合，引上一半印，官府存档一半印，归程缴销比对。</div>' +
+          '<div class="src">——明代路引制度通行记载</div>' +
+          '<div style="margin-top:9px"><span class="mg-badge deb">争议</span>体貌项细到「无须／微须、方面／瓜子面、白／黑／紫棠色」的格式出自万历年间吕坤《实政录》，不能直接当作建文实况，本作据其合理还原。</div>' +
+          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>「印是后补的」这一具体判断为合理演绎，非史料记载。</div>'));
+
+        var row = mEl("mg-btnrow");
+        row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
+        box.appendChild(row);
+        resultEl.appendChild(box);
+      }
+
+      update();
+      return wrap;
+    }
+  };
+
+  /* ---------- 丁 ·《听书》（第 3 日） ---------- */
+  var STORY = [
+    { t:"话说前朝有位公爷，得罪了上头，眼看就要拿他。", key:false },
+    { t:"他没跑。跑了就是认了。", key:false },
+    { t:"他病了。病要病得像——先得把自个儿信了。", key:true,
+      why:"这话不像说书。说书人讲情节，不教法子。" },
+    { t:"家里请了三个郎中，都瞧不出所以然。", key:false },
+    { t:"疯子不怕人看，怕的是没人看。没人看的时候，你得记着自个儿在演。", key:true,
+      why:"他点破了「演」这个字。台下没有疯子，只有一个装疯的人听得懂。" },
+    { t:"后来那公爷在街上抢了个馍，被人按在地上打了半死。", key:false },
+    { t:"打完了，他躺在地上笑。", key:false },
+    { t:"最要紧的一句：别在同一个地方疯两回。", key:true,
+      why:"这不是故事里的话。这是叮嘱。" },
+    { t:"那公爷后来怎么着了？书里没写。", key:false },
+    { t:"今日就到这儿。客官赏两个钱。", key:false }
+  ];
+
+  MINIGAMES["ting-shu"] = {
+    render: function(done){
+      var wrap = mEl();
+      wrap.appendChild(mEl("mg-head",
+        "<h2>丁 ·《听书》｜瓦子勾栏</h2>" +
+        "<p>台上那人拍了一记醒木，说「今日不说五代，说个近事」。<b>听着不对劲的句子，点句末的圆点记下来。</b></p>"));
+
+      var st = { idx:0, marks:{}, retried:false };
+      var box = mEl("mg-box");
+      var foot = mEl("mg-status");
+      var resultEl = mEl("");
+
+      var counter = document.createElement("span");
+      counter.innerHTML = "第 <b>0</b> / 10 句";
+      foot.appendChild(counter);
+      var nextBtn = mBtn("继续 ▸", "primary", step);
+      foot.appendChild(nextBtn);
+
+      wrap.appendChild(box);
+      wrap.appendChild(foot);
+      wrap.appendChild(mEl("mg-hint", "点圆点＝记下这句；再点一次取消。"));
+      wrap.appendChild(resultEl);
+
+      function step(){
+        if(st.idx >= STORY.length) return settle();
+        var idx = st.idx;                 /* 必须快照：点击回调晚于递增，用 st.idx 会记到下一句 */
+        var line = STORY[idx];
+        var row = mEl("mg-line");
+        var dot = document.createElement("span");
+        dot.className = "mg-dot";
+        dot.title = "记下这句";
+        dot.addEventListener("click", function(e){
+          if(e && e.stopPropagation) e.stopPropagation();
+          if(st.marks[idx]){ delete st.marks[idx]; dot.classList.remove("on"); }
+          else { st.marks[idx] = true; dot.classList.add("on"); }
+        });
+        row.appendChild(dot);
+        row.appendChild(mEl("mg-txt", line.t));
+        box.appendChild(row);
+        box.scrollTop = box.scrollHeight;
+        st.idx++;
+        counter.querySelector("b").textContent = st.idx;
+        if(st.idx >= STORY.length) nextBtn.textContent = "听完了，回想一下";
+      }
+
+      function settle(){
+        nextBtn.style.display = "none";
+        var right = 0, wrong = 0;
+        Object.keys(st.marks).forEach(function(k){
+          if(STORY[k].key) right++; else wrong++;
+        });
+
+        resultEl.innerHTML = "";
+        var full = right >= 3, part = right === 2;
+        var box2 = mEl("mg-result" + (full || part ? "" : " fail"));
+        box2.appendChild(mEl("", "<h3>" + (full ? "你听懂了" : part ? "听懂了一半" : "白听一场") + "</h3>"));
+
+        if(full){
+          box2.appendChild(mEl("", "<p>" +
+            "▲ 「别在同一个地方疯两回。」<br>" +
+            "▲ 他说这句时，眼睛扫过台下。扫到你身上，停了一停。又走了。" +
+            "</p>"));
+        } else if(part){
+          box2.appendChild(mEl("", "<p>你抓到了两句，但第三句滑过去了。<br>回去的路上你一直想，想不起来是哪一句。</p>"));
+        } else {
+          box2.appendChild(mEl("", "<p>你只听了个热闹。台上那人收钱时看了你一眼，什么也没说。</p>"));
+        }
+
+        var res = {
+          pass: full || part,
+          clues: full ? ["storyteller-method"] : part ? ["storyteller-method-weak"] : [],
+          exp: (wrong >= 2 ? 8 : 0) + (st.retried ? 3 : 0),
+          prep: full ? 12 : part ? 6 : 0,
+          storyteller: full ? 2 : part ? 1 : 0
+        };
+
+        box2.appendChild(mEl("mg-kv",
+          "<span>记对 <b>" + right + "</b> 句</span>" +
+          "<span>记错 <b>" + wrong + "</b> 句</span>" +
+          "<span>准备度 <b>+" + res.prep + "</b></span>" +
+          "<span>暴露度 <b>+" + res.exp + "</b></span>" +
+          "<span>解锁 <b>" + (full ? "按说书人说的演" : part ? "弱化版" : "—") + "</b></span>"));
+
+        if(full || part){
+          box2.appendChild(mEl("", "<p style='color:#3F6866'>※ 往后几日的表演选项新增「按说书人说的演」：同样的疯，露得少些。</p>"));
+        }
+
+        box2.appendChild(mEl("mg-shiliao",
+          '<span class="mg-badge">史实</span>明初市井有「说话」一门，说书人以讲史、平话为业，多在瓦子勾栏演出。洪武年间北平为军卫重镇，元大都遗留的瓦子仍在。' +
+          '<div class="src">——明初市井与北平城市形态通行记载</div>' +
+          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>说书人借前朝旧事教人避祸、且所教内容恰好对应本作核心机制，为设计演绎。</div>'));
+
+        var row = mEl("mg-btnrow");
+        if(!(full || part) && !st.retried){
+          row.appendChild(mBtn("再听一遍（暴露度 +3）", "", function(){
+            st.retried = true; st.idx = 0; st.marks = {};
+            box.innerHTML = ""; resultEl.innerHTML = "";
+            nextBtn.style.display = ""; nextBtn.textContent = "继续 ▸";
+            counter.querySelector("b").textContent = 0;
+            step();
+          }));
+        }
+        row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
+        box2.appendChild(row);
+        resultEl.appendChild(box2);
+      }
+
+      step();
+      return wrap;
+    }
+  };
 
   /* ---- 第 1 日 ---- */
   function startDay1(){
@@ -444,8 +924,64 @@
       if(k === 2){
         showShiliao("一个青衣人，站在人群外，没有笑。他记下了什么。", "（演绎）", "演绎");
       }
-      day2Night();
+      day2Encounter();
     });
+  }
+
+  /* 第 2 日的支线：青衣人显然跟了你两日。查他，还是装没看见。 */
+  function day2Encounter(){
+    el.sceneTag.textContent = "北平 · 巷口";
+    play([
+      { who:"旁白", text:"回府的路上，张玉忽然把声音压了下去。", kind:"narr" },
+      { who:"张玉", role:"燕府护卫指挥", text:"殿下，后头那个人，跟了两日了。青衣，不高，脚步跟得很稳。" },
+      { who:"朱棣", role:"燕王", text:"布政司的人。" },
+      { who:"张玉", role:"燕府护卫指挥", text:"属下这就把他……" },
+      { who:"朱棣", role:"燕王", text:"别动刀。刀一动，就成案子了。" },
+      { who:"朱棣", role:"燕王", text:"把他堵在巷口，查他的引。查不出，就当盘查；查得出，就是他倒霉。" }
+    ], function(){
+      setLine("旁白", "", "查他，还是走？", "narr");
+      choose([
+        { label:"让张玉把人堵住，查他的路引", sub:"进入《验引》——五处可疑，找出三处", onPick:function(){
+          runMinigame("yan-yin", function(r){
+            (r.clues || []).forEach(function(c){ S.clues[c] = true; });
+            S.exp += (r.exp || 0); S.prep += (r.prep || 0); renderBars();
+            afterYanYin(r);
+          });
+        }},
+        { label:"装作没看见，径直回府", ghost:true, sub:"不查，但你会更没底", onPick:function(){
+          S.exp += 10; renderBars();
+          play([
+            { who:"旁白", text:"你没回头。那人跟到府门口，站了一会儿，走了。", kind:"narr" },
+            { who:"旁白", text:"当夜你加派了两班人上墙。火把点得整条巷子都亮。", kind:"narr" },
+            { who:"朱棣", role:"燕王", text:"（望着墙头）我这是在告诉全北平：我心虚。", kind:"mono" },
+            { who:"旁白", text:"暴露度 +10", kind:"narr" }
+          ], day2Night);
+        }}
+      ]);
+    });
+  }
+
+  function afterYanYin(r){
+    var lines;
+    if(r.pass){
+      lines = [
+        { who:"旁白", text:"张玉把那张纸递回来。你捏着它，指腹在印上按了一下。", kind:"narr" },
+        { who:"朱棣", role:"燕王", text:"这引是假的。印后补的。" },
+        { who:"张玉", role:"燕府护卫指挥", text:"那……拿他？" },
+        { who:"朱棣", role:"燕王", text:"不拿。拿了，张昺就知道我看出来了。" },
+        { who:"朱棣", role:"燕王", text:"让他回去报。报「燕王疯了，还查了人」——这句比什么都好用。" },
+        { who:"张玉", role:"燕府护卫指挥", text:"殿下，他出入的是布政司后巷。" },
+        { who:"朱棣", role:"燕王", text:"（顿了一下）布政司。府里能跟他们通文书的，只有一个。" }
+      ];
+    } else {
+      lines = [
+        { who:"旁白", text:"你只看出这人不对，却指不出哪里不对。", kind:"narr" },
+        { who:"朱棣", role:"燕王", text:"放他走。" },
+        { who:"张玉", role:"燕府护卫指挥", text:"殿下，就这么放了？" },
+        { who:"朱棣", role:"燕王", text:"没有凭据的疑心，说出来只是自乱阵脚。" }
+      ];
+    }
+    play(lines, day2Night);
   }
 
   function day2Night(){
@@ -514,15 +1050,52 @@
   }
 
   function day3Act(k){
+    if(k === 2) return day3Story();
     var line, dp = 0, de = 0;
     if(k === 0){ de = -8; dp = 5; line = "你披麻戴孝，逢人便哭，哭到一半又笑。路人说：「王爷这是伤心糊涂了。」"; }
     if(k === 1){ de = -3; line = "你照旧晃荡，好像什么都没发生。"; }
-    if(k === 2){ de = 2; dp = 10; line = "说书人一拍醒木：「话说那前朝……」你坐在角落，听他把削藩讲成了一个兄弟相残的故事。散场时你低声说：「他讲的，比邸报真。」"; }
     S.exp += de; S.prep += dp; renderBars();
     play([
       { who:"旁白", text:line, kind:"narr" },
       { who:"旁白", text:"准备度 +" + dp + "，暴露度 " + (de >= 0 ? "+" + de : de), kind:"narr" }
     ], day3Night);
+  }
+
+  /* 第 3 日支线：瓦子听书。说书人讲的不是削藩，是「一个人怎么装病避祸」。 */
+  function day3Story(){
+    el.sceneTag.textContent = "北平 · 瓦子";
+    play([
+      { who:"旁白", text:"瓦子在钟楼西边，元朝留下的旧场子。顶棚漏光，地上全是瓜子壳。", kind:"narr" },
+      { who:"旁白", text:"台上那人一拍醒木，满场静了。", kind:"narr" },
+      { who:"说书人", role:"瓦子说话人", text:"今日不说五代，说个近事。" },
+      { who:"旁白", text:"你在角落坐下。有人递来一碗粗茶，两文钱。", kind:"narr" }
+    ], function(){
+      runMinigame("ting-shu", function(r){
+        (r.clues || []).forEach(function(c){ S.clues[c] = true; });
+        S.storyteller = r.storyteller || 0;
+        S.exp += (r.exp || 0); S.prep += (r.prep || 0); renderBars();
+
+        var tail;
+        if(r.storyteller >= 2){
+          tail = [
+            { who:"旁白", text:"散场时人挤人。你跟着人流出去，没人看你一眼。", kind:"narr" },
+            { who:"朱棣", role:"燕王", text:"他讲的是前朝。可我听着，像有人在教我。", kind:"mono" },
+            { who:"旁白", text:"你把这句记住了：别在同一个地方疯两回。", kind:"narr" }
+          ];
+        } else if(r.storyteller === 1){
+          tail = [
+            { who:"旁白", text:"散场时人挤人。你跟着人流出去，脑子里剩了半句。", kind:"narr" },
+            { who:"朱棣", role:"燕王", text:"……病要病得像。后面还有一句，想不起来了。", kind:"mono" }
+          ];
+        } else {
+          tail = [
+            { who:"旁白", text:"散场了。你什么也没带走。", kind:"narr" },
+            { who:"朱棣", role:"燕王", text:"……是个好故事。", kind:"mono" }
+          ];
+        }
+        play(tail, day3Night);
+      });
+    });
   }
 
   function day3Night(){
@@ -674,10 +1247,21 @@
     if(k === 0){ de = -18; dp = 10; line = "你裹着棉被，围着一只烧得通红的火炉，牙齿磕得咯咯响：「冷……冷甚。」"; }
     if(k === 1){ de = -10; dp = 4; line = "你躺在席上，睁着眼，不说话。张昺叫了三声，你才慢慢转头。"; }
     if(k === 2){ de = 20; dp = 16; line = "你忽然坐起来，把被子一掀：「张大人，坐。北平的兵，你点得怎么样了？」"; }
+
+    /* 《听书》解锁的红利：同样的疯，露得少些 */
+    var note = null;
+    if(de > 0 && S.storyteller >= 1){
+      var cut = S.storyteller >= 2 ? Math.round(de * 0.25) : Math.round(de * 0.12);
+      de -= cut;
+      note = S.storyteller >= 2
+        ? "（你按瓦子里听来的法子演：话说半截就断，眼睛看着地面。同样的疯，露得少些。暴露度 −" + cut + "）"
+        : "（你想起说书人的半句话，试着照做。暴露度 −" + cut + "）";
+    }
+
     S.exp += de; S.prep += dp; renderBars();
-    play([
-      { who:"旁白", text:line, kind:"narr" }
-    ], function(){
+    var lines = [{ who:"旁白", text:line, kind:"narr" }];
+    if(note) lines.push({ who:"旁白", text:note, kind:"narr" });
+    play(lines, function(){
       if(k === 0){ showShiliao("王盛夏围炉，摇颤曰：「寒甚。」", "《明通鉴》卷十二", "史实"); }
       day5Probe();
     });
@@ -750,24 +1334,56 @@
   }
 
   function chooseDay6(){
-    setLine("旁白", "", "昨夜出府的人，是谁？", "narr");
-    choose([
-      { label:"葛诚", sub:"长史。朝廷派来的，读书人，最懂规矩", onPick:function(){ day6Pick("ge"); } },
-      { label:"卢振", sub:"护卫。管着府里的门禁", onPick:function(){ day6Pick("lu"); } },
-      { label:"朱能", sub:"护卫。跟了你十年，打仗不要命", onPick:function(){ day6Pick("zhu"); } }
-    ]);
+    /* 第 2 日《验引》查到的线索，在这里才真正用上 */
+    var ev = [];
+    if(S.clues["spy-fake-yin"]) ev.push("那青衣人的路引是假的——印是后补的。布政司在街上放了人。");
+    if(S.clues["spy-waiting"]) ev.push("他引上期限早过，却仍留在北平不走——在等一句话。");
+    var hasEv = !!(S.clues["spy-fake-yin"] || S.clues["spy-waiting"]);
+
+    var lines = [{ who:"旁白", text:"桌上摊着昨夜写下的几张纸。你把它们又看了一遍。", kind:"narr" }];
+    if(hasEv){
+      ev.forEach(function(t){ lines.push({ who:"旁白", text:"· " + t, kind:"narr" }); });
+      lines.push({ who:"朱棣", role:"燕王", text:"街上那个人，只听布政司的话。府里能跟布政司通文书的——" });
+      lines.push({ who:"姚广孝", role:"燕王府僧人", text:"只有一个。" });
+    } else {
+      lines.push({ who:"旁白", text:"你手里没有凭据。三个人，三张脸，都一样恭敬。", kind:"narr" });
+      lines.push({ who:"姚广孝", role:"燕王府僧人", text:"殿下，无凭据的指认，是赌。" });
+      lines.push({ who:"朱棣", role:"燕王", text:"那就赌。赌输了，我认。" });
+    }
+
+    play(lines, function(){
+      setLine("旁白", "", hasEv ? "昨夜出府的人，是谁？（你手里有凭据）" : "昨夜出府的人，是谁？（你只能赌）", "narr");
+      choose([
+        { label:"葛诚", sub: hasEv ? "长史。能跟布政司通文书的，只有他" : "长史。朝廷派来的，读书人，最懂规矩", onPick:function(){ day6Pick("ge", hasEv); } },
+        { label:"卢振", sub:"护卫。管着府里的门禁", onPick:function(){ day6Pick("lu", hasEv); } },
+        { label:"朱能", sub:"护卫。跟了你十年，打仗不要命", onPick:function(){ day6Pick("zhu", hasEv); } }
+      ]);
+    });
   }
 
-  function day6Pick(who){
-    var line, dp = 0, de = 0, right = false;
+  function day6Pick(who, hasEv){
+    var line, dp = 0, de = 0, right = false, extra = "";
     if(who === "ge"){ right = true; dp = 22; de = 4; line = "你叫葛诚来，只说了一句：「先生昨夜辛苦了。」他手里的茶盏，没有端稳。"; }
     if(who === "lu"){ dp = 8; de = 18; line = "你拿下了卢振。拷了半夜，他只说：「殿下，门是我管的，人不是我放的。」——他说的是真话。"; }
     if(who === "zhu"){ dp = -6; de = 22; line = "你疑了朱能。他跪在地上，把刀解下来放在你脚边：「殿下要杀，就杀。别疑。」"; }
+
+    if(right && hasEv){
+      dp += 4;
+      extra = "你把那两张纸摊到他面前。他没有看纸，只看你的脸。";
+    }
+    if(right && !hasEv){
+      de += 8;
+      extra = "你赌对了。可府里的人从这一夜起开始互相看——今天是长史，明天会是谁。";
+    }
+
     S.prep += dp; S.exp += de; renderBars();
-    play([
-      { who:"旁白", text:line, kind:"narr" },
-      { who:"旁白", text:"准备度 " + (dp >= 0 ? "+" + dp : dp) + "，暴露度 +" + de, kind:"narr" }
-    ], function(){
+    var lines = [
+      { who:"旁白", text:line, kind:"narr" }
+    ];
+    if(extra) lines.push({ who:"旁白", text:extra, kind:"narr" });
+    lines.push({ who:"旁白", text:"准备度 " + (dp >= 0 ? "+" + dp : dp) + "，暴露度 +" + de, kind:"narr" });
+
+    play(lines, function(){
       if(right){ showShiliao("葛诚者，燕府长史也。尝密告张昺曰：「王本无恙，公等勿懈。」", "《明通鉴》卷十二", "史实"); }
       else { showShiliao("府中内应不止一人。葛诚、卢振后皆为燕王所杀。", "《明史·成祖本纪》", "史实"); }
       day6After(who, right);
