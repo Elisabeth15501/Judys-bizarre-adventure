@@ -12,6 +12,8 @@ const { execFileSync } = require("child_process");
 const ROOT = path.join(__dirname, "..");
 const OUT = process.argv[2] || path.join(ROOT, ".tmp");
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
+// 默认按 16:10 出图；量小窗口有没有挤坏时用 WINDOW=1280x720
+const SIZE = (process.env.WINDOW || "1440x900").split("x").map(Number);
 const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 
 const DRIVER = `
@@ -55,10 +57,10 @@ const withDriver = (cfg) =>
 for (const shot of SHOTS) {
   const file = path.join(ROOT, "_preview-" + shot.name + ".html");
   fs.writeFileSync(file, withDriver(shot.cfg), "utf8");
-  const png = path.join(OUT, "shot-" + shot.name + ".png");
+  const png = path.join(OUT, "shot-" + shot.name + "-" + SIZE[0] + "x" + SIZE[1] + ".png");
   execFileSync(CHROME, [
     "--headless=new", "--disable-gpu", "--hide-scrollbars",
-    "--force-device-scale-factor=1", "--window-size=1440,900",
+    "--force-device-scale-factor=1", "--window-size=" + SIZE[0] + "," + SIZE[1],
     "--virtual-time-budget=5000",
     "--screenshot=" + png,
     "file:///" + file.replace(/\\/g, "/")

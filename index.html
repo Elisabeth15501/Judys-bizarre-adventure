@@ -31,7 +31,7 @@
     --paper-ink:#2B2519;
     --paper-ink-dim:rgba(43,37,25,.55);
     --seal:#9E3F35;
-    --dock-h:clamp(178px,25vh,268px);
+    --dock-h:clamp(190px,25vh,268px);
     --serif:"Songti SC","STSong","SimSun","Noto Serif SC","Source Han Serif SC",Georgia,serif;
     --sans:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
   }
@@ -484,6 +484,14 @@
   .hidden{display:none !important}
 
   /* ---------- 窄屏 ---------- */
+  /* 矮屏（720p 笔记本）先保按钮别顶出纸面：三枚按钮＋两行副标题算下来
+     比 25vh 还高，不压一档就会从纸的上沿翻出去，压在街景上。 */
+  @media(max-height:820px){
+    .ch-b{padding:6px 14px 7px; font-size:14px; letter-spacing:1.5px}
+    .ch-b small{font-size:10.5px; letter-spacing:0}
+    .choices{gap:6px; bottom:2.2vh}
+    .paper{padding-top:2.2vh; padding-bottom:2vh}
+  }
   @media(max-width:900px){
     :root{--dock-h:clamp(200px,34vh,320px)}
     .paper{padding:2.4vh 6vw 2.4vh 8vw}
