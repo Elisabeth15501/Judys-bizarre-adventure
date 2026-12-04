@@ -11,7 +11,8 @@ function mkEl(id){
   return {
     id, _text:"", _html:"", className:"", style:{},
     children:[], _listeners:{},
-    classList:{ add(c){cls.add(c);}, remove(c){cls.delete(c);}, contains(c){return cls.has(c);} },
+    classList:{ add(c){cls.add(c);}, remove(c){cls.delete(c);}, contains(c){return cls.has(c);},
+                 toggle(c,on){ if(on===undefined) on=!cls.has(c); if(on) cls.add(c); else cls.delete(c); return on; } },
     set textContent(v){ this._text = String(v); },
     get textContent(){ return this._text; },
     set innerHTML(v){ this._html = String(v); if(v === "") this.children = []; },

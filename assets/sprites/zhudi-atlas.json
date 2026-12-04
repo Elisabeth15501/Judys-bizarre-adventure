@@ -1,0 +1,106 @@
+{
+  "name": "zhudi",
+  "image": "zhudi-atlas.png",
+  "size": {
+    "w": 1792,
+    "h": 1216
+  },
+  "state": "备用手工切图（非最终美术）",
+  "note": "半身/头肩/头部/全身来自两张设定图；疯态、常服、甲胄三态仍需正式约稿补帧",
+  "frames": [
+    {
+      "name": "half",
+      "x": 0,
+      "y": 0,
+      "w": 768,
+      "h": 1024,
+      "contentW": 708,
+      "contentH": 911,
+      "offsetX": 30,
+      "offsetY": 56,
+      "pivot": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "usage": "半身立绘｜对话/主界面"
+    },
+    {
+      "name": "bust",
+      "x": 768,
+      "y": 0,
+      "w": 512,
+      "h": 512,
+      "contentW": 472,
+      "contentH": 383,
+      "offsetX": 788,
+      "offsetY": 64,
+      "pivot": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "usage": "头肩像｜对话框头像"
+    },
+    {
+      "name": "head",
+      "x": 1280,
+      "y": 0,
+      "w": 512,
+      "h": 512,
+      "contentW": 418,
+      "contentH": 471,
+      "offsetX": 1327,
+      "offsetY": 20,
+      "pivot": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "usage": "头部特写｜表情差分底"
+    },
+    {
+      "name": "full",
+      "x": 768,
+      "y": 512,
+      "w": 512,
+      "h": 704,
+      "contentW": 317,
+      "contentH": 648,
+      "offsetX": 865,
+      "offsetY": 540,
+      "pivot": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "usage": "全身立绘｜站位/结局"
+    },
+    {
+      "name": "shadow",
+      "x": 1280,
+      "y": 512,
+      "w": 512,
+      "h": 704,
+      "contentW": 317,
+      "contentH": 648,
+      "offsetX": 1377,
+      "offsetY": 540,
+      "pivot": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "usage": "剪影｜未出场/疯态底衬"
+    }
+  ],
+  "pending": [
+    {
+      "name": "mad",
+      "usage": "装疯态立绘（乱发、污衣、赤足），全作最关键的一帧"
+    },
+    {
+      "name": "armor",
+      "usage": "甲胄态（起兵/终章）"
+    },
+    {
+      "name": "seal",
+      "usage": "印章态：只露侧脸与手，用于夜戏"
+    }
+  ]
+}

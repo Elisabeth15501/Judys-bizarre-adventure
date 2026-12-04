@@ -22,3 +22,7 @@ desktop.ini
 # 本地临时
 *.log
 *.tmp
+
+# 本地截图/预览用的临时件
+.tmp/
+_preview*.html

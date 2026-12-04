@@ -21,7 +21,13 @@ function mkEl(tag) {
     addEventListener(t, f) { (this._listeners[t] = this._listeners[t] || []).push(f); },
     appendChild(c) { this.children.push(c); return c; },
     click() { (this._listeners.click || []).forEach(f => f({ stopPropagation() {} })); },
-    get textContent() { return this._text; },
+    get textContent() {
+      // 真浏览器里 textContent 会递归子节点，桩也必须这样，
+      // 否则「按钮文字包在 span 里」之后按文字找按钮就全废了
+      if (this._text) return this._text;
+      if (this.children && this.children.length) return this.children.map(plainText).join("");
+      return plainText(this);
+    },
     set textContent(v) { this._text = String(v); },
     get innerHTML() {
       let extra = "";
@@ -73,7 +79,12 @@ function mkEl(tag) {
     value: {
       add(c) { const s = new Set(el.className.split(/\s+/).filter(Boolean)); s.add(c); el.className = [...s].join(" "); },
       remove(c) { el.className = el.className.split(/\s+/).filter(x => x && x !== c).join(" "); },
-      contains(c) { return el.className.split(/\s+/).includes(c); }
+      contains(c) { return el.className.split(/\s+/).includes(c); },
+      toggle(c, on) {
+        if (on === undefined) on = !el.className.split(/\s+/).includes(c);
+        if (on) this.add(c); else this.remove(c);
+        return on;
+      }
     }
   });
   return el;
@@ -118,13 +129,29 @@ function allByClass(root, cls, out) {
   }
   return out;
 }
+function plainText(el) {
+  if (!el) return "";
+  if (el._text) return el._text;
+  if (el.children && el.children.length) return el.children.map(plainText).join("");
+  return String(el._html || "").replace(/<[^>]+>/g, "");
+}
+function nodeCount(el) {
+  let n = 1;
+  for (const ch of el.children || []) n += nodeCount(ch);
+  return n;
+}
 function byText(root, txt) {
-  for (const ch of root.children || []) {
-    if ((ch._text || "").includes(txt)) return ch;
-    const r = byText(ch, txt);
-    if (r) return r;
-  }
-  return null;
+  // 文字会同时出现在按钮和它的外层容器上，必须取最深的那个，
+  // 否则拿到的是 .mg-sheet 之类的祖先，点它什么也不会发生
+  const hits = [];
+  (function walk(el) {
+    for (const ch of el.children || []) {
+      if (plainText(ch).includes(txt)) hits.push(ch);
+      walk(ch);
+    }
+  })(root);
+  hits.sort((a, b) => nodeCount(a) - nodeCount(b));
+  return hits[0] || null;
 }
 function overlayEl() {
   return (body.children || []).find(c => c.className && c.className.includes("mg-overlay")) || null;
@@ -215,7 +242,7 @@ while (!overlayShown() && guard < 500) {
   if (btns.length) {
     let idx = 0;
     for (let i = 0; i < btns.length; i++) {
-      if ((btns[i]._html || "").includes("瓦子听书")) { idx = i; break; }
+      if (plainText(btns[i]).includes("瓦子听书")) { idx = i; break; }
     }
     const b = btns[idx];
     els.choices.children = [];
