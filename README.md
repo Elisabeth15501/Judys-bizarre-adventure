@@ -85,7 +85,8 @@ Judys-bizarre-adventure/
 │   ├── 04-方案F-王府密室解谜.md
 │   ├── 06-核心玩法-D+E融合.md
 │   ├── 07-对话框脚本-第1至3日.md
-│   └── 08-对话框脚本-第4至7日.md
+│   ├── 08-对话框脚本-第4至7日.md
+│   └── 09-市井解谜小游戏方案.md
 ├── .github/
 │   ├── ISSUE_TEMPLATE/        # 缺陷 / 剧情提案模板
 │   ├── workflows/smoke.yml    # 每次推送自动跑冒烟测试
