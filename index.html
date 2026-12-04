@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>北平十四日 · 可点击原型 v0.2</title>
+<style>
+  :root{
+    --qing:#8FB5B0; --deep:#5E8C8A; --fen:#DDE9E5; --yue:#EFF5F3;
+    --ink:#1F3B3A; --tu:#A67C52; --gold:#D9B36C; --zhi:#B96A62; --muted:#5F7A77;
+    --paper:#F3EFE2;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:#DCE6E2; color:var(--ink);
+    font-family:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{
+    max-width:860px; margin:0 auto; height:100vh;
+    display:flex; flex-direction:column;
+    background:var(--paper); box-shadow:0 0 48px rgba(31,59,58,.12);
+  }
+  .topbar{
+    background:var(--deep); color:var(--yue);
+    padding:12px 18px; display:flex; justify-content:space-between; align-items:center;
+    flex-shrink:0;
+  }
+  .topbar .title{font-size:16px; font-weight:600; letter-spacing:3px}
+  .topbar .day{font-size:13px; color:var(--fen); letter-spacing:1px}
+  .stage{
+    flex:1; min-height:0; position:relative; overflow-y:auto;
+    display:flex; flex-direction:column; justify-content:flex-end;
+    padding:18px; background:
+      radial-gradient(circle at 18% 12%, rgba(143,181,176,.22), transparent 42%),
+      radial-gradient(circle at 82% 8%, rgba(217,179,108,.14), transparent 38%),
+      var(--paper);
+  }
+  .stage::before{
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background-image:repeating-linear-gradient(90deg, rgba(94,140,138,.05) 0 1px, transparent 1px 46px);
+    opacity:.5;
+  }
+  .scene-tag{
+    position:absolute; top:16px; left:18px;
+    font-size:12px; color:var(--deep); letter-spacing:2px;
+    border:1px solid var(--qing); border-radius:10px; padding:3px 10px;
+    background:rgba(255,255,255,.5);
+  }
+  .dialogue{
+    position:relative; z-index:2;
+    background:rgba(221,233,229,.94);
+    border:1px solid var(--qing); border-radius:14px;
+    padding:16px 18px; min-height:120px;
+    box-shadow:0 8px 22px rgba(31,59,58,.08);
+    cursor:pointer;
+  }
+  .speaker{
+    font-size:13px; font-weight:600; color:var(--deep);
+    letter-spacing:1px; margin-bottom:7px;
+  }
+  .speaker .role{font-size:11px; font-weight:400; color:var(--muted); margin-left:8px; letter-spacing:0}
+  .text{font-size:15px; line-height:1.85; color:var(--ink)}
+  .text.narr{color:#3d5a57; font-size:14px; line-height:1.9}
+  .text.mono{color:var(--tu); font-style:italic}
+  .hint{font-size:11px; color:var(--muted); text-align:right; margin-top:8px}
+  .choices{position:relative; z-index:2; margin-top:10px}
+  .btn{
+    display:block; width:100%; margin:8px 0; padding:12px 16px;
+    font-size:14px; font-weight:500; text-align:left; line-height:1.5;
+    border-radius:10px; background:var(--deep); color:var(--yue);
+    border:none; font-family:inherit; cursor:pointer; transition:.15s;
+  }
+  .btn:hover{filter:brightness(1.06); transform:translateY(-1px)}
+  .btn.ghost{background:var(--yue); color:var(--deep); border:1px solid var(--qing)}
+  .btn small{display:block; font-size:11px; font-weight:400; opacity:.82; margin-top:3px}
+  .btn:disabled{opacity:.45; cursor:not-allowed; transform:none}
+  .bars{
+    flex-shrink:0; display:flex; gap:10px; padding:10px 18px 14px;
+    background:var(--paper); border-top:1px solid rgba(143,181,176,.6);
+  }
+  .bar{flex:1}
+  .bar .lbl{display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-bottom:4px}
+  .track{height:6px; border-radius:4px; background:#E4ECE9; overflow:hidden; border:1px solid rgba(143,181,176,.5)}
+  .track i{display:block; height:100%; width:0; transition:width .35s ease}
+  #expBar .track i{background:var(--zhi)}
+  #prepBar .track i{background:var(--gold)}
+  .intel{
+    position:relative; z-index:2; margin-bottom:10px;
+    background:var(--fen); border:1px solid var(--qing); border-left:4px solid var(--tu);
+    border-radius:10px; padding:12px 14px;
+  }
+  .intel .head{font-size:11px; color:var(--tu); letter-spacing:2px; margin-bottom:5px}
+  .intel .body{font-size:14px; line-height:1.75}
+  .shiliao{
+    position:relative; z-index:2; margin-top:8px;
+    background:#EFE7D6; border:1px solid #C9B48A; border-radius:10px; padding:10px 12px;
+  }
+  .shiliao .h{font-size:11px; color:#7A5A2E; letter-spacing:2px}
+  .shiliao .q{font-size:13px; line-height:1.7; margin-top:4px}
+  .shiliao .s{font-size:11px; color:#8A6B45; margin-top:4px}
+  .prov{display:inline-block; margin-left:6px; padding:0 6px; font-size:10px; border-radius:6px; background:var(--qing); color:var(--yue); vertical-align:1px}
+  .overlay{
+    position:fixed; inset:0; z-index:50; background:rgba(31,59,58,.55);
+    display:flex; align-items:center; justify-content:center; padding:20px;
+  }
+  .modal{
+    max-width:520px; width:100%; background:var(--paper);
+    border-radius:16px; padding:26px; box-shadow:0 20px 50px rgba(0,0,0,.25);
+  }
+  .modal h1{font-size:22px; letter-spacing:4px; color:var(--deep); margin-bottom:6px}
+  .modal p{font-size:13px; line-height:1.8; color:#3d5a57; margin:10px 0}
+  .modal .btn{margin-top:16px; text-align:center}
+  .hidden{display:none !important}
+  @media(max-width:640px){
+    .app{max-width:none}
+    .text{font-size:14px}
+  }
+</style>
+</head>
+<body>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h1>北平十四日</h1>
+    <p style="color:var(--tu);letter-spacing:1px">建文元年 · 起兵前十四天</p>
+    <p>你是燕王朱棣。皇帝是你的侄子，他已经废了五个叔叔，下一个是你。</p>
+    <p>你唯一能做的，是在北平的街上装疯——但这座城里到处是眼睛。每天你会收到一条来自全国的消息，它决定你今天该怎么演。</p>
+    <p style="font-size:12px;color:var(--muted)">玩法：读情报 → 选地点与表演 → 入夜被试探 → 判断消息真假。判断错了，可能当天就被识破。</p>
+    <button class="btn" id="startBtn">开始第一日</button>
+  </div>
+</div>
+
+<div class="app">
+  <div class="topbar">
+    <div class="title">北平十四日</div>
+    <div class="day" id="dayLabel">第 1 日 · 六月廿一</div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="scene-tag" id="sceneTag">燕王府 · 后堂</div>
+    <div id="intelBox"></div>
+    <div class="dialogue" id="dialogue">
+      <div class="speaker" id="speaker">旁白</div>
+      <div class="text narr" id="text">（点击开始）</div>
+      <div class="hint" id="hint">点击继续 ▸</div>
+    </div>
+    <div class="choices" id="choices"></div>
+    <div id="shiliaoBox"></div>
+  </div>
+
+  <div class="bars">
+    <div class="bar" id="expBar">
+      <div class="lbl"><span>暴露度</span><span id="expVal">0</span></div>
+      <div class="track"><i></i></div>
+    </div>
+    <div class="bar" id="prepBar">
+      <div class="lbl"><span>起兵准备度</span><span id="prepVal">0</span></div>
+      <div class="track"><i></i></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var S = { day:1, exp:0, prep:0, node:null, act:null };
+
+  var $ = function(id){ return document.getElementById(id); };
+  var el = {
+    dayLabel: $("dayLabel"), sceneTag: $("sceneTag"), intelBox: $("intelBox"),
+    speaker: $("speaker"), text: $("text"), hint: $("hint"),
+    dialogue: $("dialogue"), choices: $("choices"), shiliaoBox: $("shiliaoBox"),
+    expVal: $("expVal"), prepVal: $("prepVal")
+  };
+  el.expFill = document.querySelector("#expBar .track i");
+  el.prepFill = document.querySelector("#prepBar .track i");
+
+  function renderBars(){
+    el.expVal.textContent = Math.max(0, Math.round(S.exp));
+    el.prepVal.textContent = Math.max(0, Math.round(S.prep));
+    el.expFill.style.width = Math.min(100, Math.max(0, S.exp)) + "%";
+    el.prepFill.style.width = Math.min(100, Math.max(0, S.prep)) + "%";
+  }
+
+  function setLine(who, role, content, kind){
+    el.speaker.innerHTML = who + (role ? '<span class="role">' + role + '</span>' : '');
+    el.text.className = "text" + (kind ? " " + kind : "");
+    el.text.textContent = content;
+    el.hint.textContent = "点击继续 ▸";
+  }
+
+  function clearChoices(){ el.choices.innerHTML = ""; }
+
+  function showIntel(head, body){
+    el.intelBox.innerHTML = '<div class="intel"><div class="head">' + head + '</div><div class="body">' + body + '</div></div>';
+  }
+
+  function showShiliao(quote, source, tag){
+    el.shiliaoBox.innerHTML = '<div class="shiliao"><div class="h">史笔小札<span class="prov">' + tag + '</span></div><div class="q">' + quote + '</div><div class="s">' + source + '</div></div>';
+  }
+
+  /* ---- 队列 ---- */
+  var queue = [], qi = 0, onDone = null;
+
+  function play(lines, done){
+    queue = lines.slice(); qi = 0; onDone = done || null;
+    clearChoices();
+    nextLine();
+  }
+
+  function nextLine(){
+    if(qi >= queue.length){
+      if(onDone){ var f = onDone; onDone = null; f(); }
+      return;
+    }
+    var L = queue[qi++];
+    if(L.type === "intel"){ showIntel(L.head, L.body); nextLine(); return; }
+    if(L.type === "shiliao"){ showShiliao(L.quote, L.source, L.tag); nextLine(); return; }
+    setLine(L.who || "旁白", L.role || "", L.text, L.kind || "");
+  }
+
+  el.dialogue.addEventListener("click", function(){ nextLine(); });
+
+  function choose(options){
+    clearChoices();
+    options.forEach(function(o){
+      var b = document.createElement("button");
+      b.className = "btn" + (o.ghost ? " ghost" : "");
+      b.innerHTML = o.label + (o.sub ? "<small>" + o.sub + "</small>" : "");
+      b.addEventListener("click", function(){ clearChoices(); o.onPick(); });
+      el.choices.appendChild(b);
+    });
+  }
+
+  /* ---- 第 1 日 ---- */
+  function startDay1(){
+    $("overlay").classList.add("hidden");
+    el.sceneTag.textContent = "燕王府 · 后堂";
+    el.intelBox.innerHTML = ""; el.shiliaoBox.innerHTML = "";
+    el.dayLabel.textContent = "第 1 日 · 六月廿一";
+    renderBars();
+
+    play([
+      { who:"旁白", text:"建文元年，六月。", kind:"narr" },
+      { who:"旁白", text:"北平的夏天，闷得像一口盖着盖子的锅。", kind:"narr" },
+      { who:"旁白", text:"南京来的消息，一天比一天冷。", kind:"narr" },
+      { who:"朱棣", role:"燕王", text:"周王废了。湘王烧了。齐王、代王、岷王，一个接一个。" },
+      { who:"朱棣", role:"燕王", text:"下一个，是我。", kind:"mono" }
+    ], morningIntel);
+  }
+
+  function morningIntel(){
+    el.sceneTag.textContent = "燕王府 · 后堂";
+    play([
+      { who:"姚广孝", role:"燕王府僧人", text:"殿下，燕山卫的倪谅，今日递了折子。" },
+      { who:"朱棣", role:"燕王", text:"告我什么？" },
+      { who:"姚广孝", role:"燕王府僧人", text:"告您要反。" },
+      { who:"朱棣", role:"燕王", text:"……我还没反。" },
+      { who:"姚广孝", role:"燕王府僧人", text:"所以您得先疯。" }
+    ], function(){
+      showIntel("今日情报 · 六月廿一", "倪谅上变，告燕府官校于谅、周铎谋不轨。朝廷已下诏，逮二人入京。");
+      play([
+        { who:"旁白", text:"情报已到。但这条消息，是真是假？你得去街上问。", kind:"narr" }
+      ], chooseNode);
+    });
+  }
+
+  function chooseNode(){
+    el.sceneTag.textContent = "北平 · 街市";
+    setLine("旁白", "", "今日有三个时辰。你要去哪一处？", "narr");
+    choose([
+      { label:"大碗茶摊", sub:"听闲谈、辨消息真假｜适合「适度」", onPick:function(){ S.node="tea"; pickAct(); } },
+      { label:"酒肆", sub:"接触军汉、打听调兵｜适合「大疯」", onPick:function(){ S.node="wine"; pickAct(); } },
+      { label:"当铺", sub:"变现信物、换盘缠｜适合「克制」", onPick:function(){ S.node="pawn"; pickAct(); } }
+    ]);
+  }
+
+  function pickAct(){
+    setLine("旁白", "", "今天，你演到什么程度？", "narr");
+    choose([
+      { label:"克制", sub:"像个正常人。办事快，但眼线会盯上", onPick:function(){ S.act=0; playNode(); } },
+      { label:"适度", sub:"半疯半醒。最稳，但听不到太深的话", onPick:function(){ S.act=1; playNode(); } },
+      { label:"大疯", sub:"当众发狂。最安全，但进不了正经地方", onPick:function(){ S.act=2; playNode(); } }
+    ]);
+  }
+
+  function playNode(){
+    var scenes = {
+      tea: [
+        { who:"旁白", text:"茶摊上，粗瓷碗里浮着几片茶叶。洪武二十四年起，宫里不再造龙团，散茶才喝得起。", kind:"narr" },
+        { who:"茶博士", role:"市井", text:"哟，王爷今儿个又来了。" },
+        { who:"朱棣", role:"燕王", text:"（抢过半碗茶，一饮而尽）好茶！" },
+        { who:"茶博士", role:"市井", text:"……您慢点。对了，今早有个南京来的客商，说于谅、周铎，已经下了诏狱。" },
+        { who:"朱棣", role:"燕王", text:"（眼神一沉，随即又笑）诏狱？好啊，管饭。" }
+      ],
+      wine: [
+        { who:"旁白", text:"酒肆里都是军汉。你一脚踹翻条凳，抓起酒坛就灌。", kind:"narr" },
+        { who:"军汉", role:"北平卫", text:"王爷好酒量！" },
+        { who:"朱棣", role:"燕王", text:"（抹嘴）你们……调哪儿去？" },
+        { who:"军汉", role:"北平卫", text:"回王爷，宋忠都督屯开平，徐凯屯临清，耿瓛屯山海关——三面围着咱们北平呢。" },
+        { who:"朱棣", role:"燕王", text:"（大笑）围得好，围得好！省得我出门。" }
+      ],
+      pawn: [
+        { who:"旁白", text:"当铺柜台高过人头。你把一块旧玉佩推上去。", kind:"narr" },
+        { who:"掌柜", role:"市井", text:"王爷，这玉……" },
+        { who:"朱棣", role:"燕王", text:"当二十两。别问。" },
+        { who:"掌柜", role:"市井", text:"（压低声音）今早有个人，也拿了件燕府的东西来当。看着像个长史身边的人。" },
+        { who:"朱棣", role:"燕王", text:"（手指一顿）……收好你的嘴。" }
+      ]
+    };
+    play(scenes[S.node], function(){
+      if(S.node === "tea"){ S.prep += 8; S.exp -= 4; }
+      if(S.node === "wine"){ S.prep += 6; S.exp -= 7; }
+      if(S.node === "pawn"){ S.prep += 12; S.exp -= 2; }
+      renderBars();
+      nightTrial();
+    });
+  }
+
+  function nightTrial(){
+    el.sceneTag.textContent = "燕王府 · 寝室";
+    play([
+      { who:"旁白", text:"入夜。张昺、谢贵来了。说是探病。", kind:"narr" },
+      { who:"张昺", role:"北平布政使", text:"殿下病可好些了？" },
+      { who:"朱棣", role:"燕王", text:"（盛夏，却裹着棉被，围着一只火炉，牙齿打颤）冷……冷得很。" },
+      { who:"谢贵", role:"北平都指挥使", text:"（与张昺对视一眼）殿下保重。" },
+      { who:"旁白", text:"他们走后，葛诚留在门外，多看了你一眼。", kind:"narr" },
+      { who:"葛诚", role:"燕王府长史", text:"（低声）王本无恙……公等勿懈。" }
+    ], judgeIntel);
+  }
+
+  function judgeIntel(){
+    el.sceneTag.textContent = "燕王府 · 灯下";
+    showShiliao("王内自危，佯狂称疾。", "《明史·成祖本纪》", "史实");
+    setLine("旁白", "", "现在，判断这条消息：倪谅告变、于谅周铎被逮——是真是假？", "narr");
+    choose([
+      { label:"信：朝廷确实要动手了", sub:"史实。但信了，你就得开始准备", onPick:function(){ judge("true"); } },
+      { label:"不信：这是朝廷放风试探", sub:"若是假的，你就不会被牵着走", onPick:function(){ judge("false"); } },
+      { label:"半信：先做准备，但不声张", sub:"最稳，但收益也最少", onPick:function(){ judge("half"); } }
+    ]);
+  }
+
+  function judge(v){
+    var line, result;
+    if(v === "true"){
+      S.prep += 20; S.exp += 5;
+      line = "你选择相信。当夜，你让张玉悄悄点了点府里的旧部——八百人，还能凑出来。";
+      result = "判断正确：准备度 +20，暴露度 +5";
+    }else if(v === "false"){
+      S.exp += 22;
+      line = "你选择不信。可第二天一早，于谅、周铎的人头，就挂在了城门上。";
+      result = "判断错误：暴露度 +22";
+    }else{
+      S.prep += 10; S.exp += 8;
+      line = "你选择半信。不声张，但把该藏的藏了。稳，也只是稳。";
+      result = "判断折中：准备度 +10，暴露度 +8";
+    }
+    renderBars();
+    play([
+      { who:"旁白", text:line, kind:"narr" },
+      { who:"旁白", text:result, kind:"narr" }
+    ], day1End);
+  }
+
+  function day1End(){
+    if(S.exp >= 100){
+      play([
+        { who:"旁白", text:"葛诚连夜出府。天亮时，张昺的兵已经围了王府。", kind:"narr" },
+        { who:"旁白", text:"暴露度已满——这一日，你被识破了。", kind:"narr" }
+      ], function(){
+        el.sceneTag.textContent = "结局 · 被识破";
+        setLine("旁白", "", "（v0.2 垂直切片到此为止。正式版会回到当日清晨，保留已知情报重来。）", "narr");
+        choose([{ label:"重新开始", ghost:true, onPick:function(){ location.reload(); } }]);
+      });
+      return;
+    }
+    el.sceneTag.textContent = "第 1 日结束";
+    play([
+      { who:"旁白", text:"第一日过去了。你还活着。", kind:"narr" },
+      { who:"朱棣", role:"燕王", text:"才第一天。还有十三天。", kind:"mono" }
+    ], function(){
+      setLine("旁白", "", "第一日过去了。你还活着。还有十三天。", "narr");
+      choose([
+        { label:"进入第 2 日", onPick:function(){ startDay2(); } },
+        { label:"看看这一日的史实依据", ghost:true, onPick:function(){
+          showShiliao("（六月）己酉，燕山百户倪亮上变，告燕官校于谅、周铎等阴事，诏逮至京师，皆戮之。复诏责燕王。王遂称疾笃，佯狂走呼市中，夺酒食，语多妄乱，或卧土壤弥日不苏。", "《明通鉴》卷十二", "史实");
+        }}
+      ]);
+    });
+  }
+
+  /* ---------------- 第 2 日 ---------------- */
+  function startDay2(){
+    el.intelBox.innerHTML = ""; el.shiliaoBox.innerHTML = "";
+    el.dayLabel.textContent = "第 2 日 · 六月廿二";
+    el.sceneTag.textContent = "燕王府 · 后堂";
+    renderBars();
+    play([
+      { who:"旁白", text:"天没亮，角门被敲了三下。", kind:"narr" },
+      { who:"张玉", role:"燕府护卫指挥", text:"殿下，于谅、周铎……没了。" },
+      { who:"朱棣", role:"燕王", text:"怎么没的？" },
+      { who:"张玉", role:"燕府护卫指挥", text:"诏狱里没的。说是「瘐死」。" },
+      { who:"朱棣", role:"燕王", text:"……", kind:"mono" },
+      { who:"旁白", text:"院子里，几只鹅鸭叫得正欢——姚广孝的主意，用叫声盖住后苑打铁的声音。", kind:"narr" }
+    ], function(){
+      showIntel("今日情报 · 六月廿二", "朝廷下诏责问燕王。北平城内，张昺、谢贵开始清点卫所兵丁。");
+      play([
+        { who:"姚广孝", role:"燕王府僧人", text:"殿下，该上街了。" },
+        { who:"朱棣", role:"燕王", text:"今天，演什么？" },
+        { who:"姚广孝", role:"燕王府僧人", text:"昨天演什么，今天还演什么。变一点，都是破绽。" }
+      ], chooseDay2Act);
+    });
+  }
+
+  function chooseDay2Act(){
+    el.sceneTag.textContent = "北平 · 街市";
+    setLine("旁白", "", "今天的表演基调？", "narr");
+    choose([
+      { label:"延续昨日（一致）", sub:"安全，但查不到新东西", onPick:function(){ day2Act(0); } },
+      { label:"稍微收一点（半一致）", sub:"能进当铺、更夫棚", onPick:function(){ day2Act(1); } },
+      { label:"突然大疯（突变）", sub:"暴露度大涨，但能震住眼线", onPick:function(){ day2Act(2); } }
+    ]);
+  }
+
+  function day2Act(k){
+    var line, dp = 0, de = 0;
+    if(k === 0){ de = -6; line = "你还是那副样子，趿着鞋，晃过整条街。眼线看了你两眼，移开了。"; }
+    if(k === 1){ de = 3; line = "你今天没抢酒食，只是坐在茶摊边，慢慢喝。茶博士说：「王爷今天，倒像个正常人了。」"; }
+    if(k === 2){ de = 18; line = "你当街脱了外袍，跳进路边水沟，哈哈大笑。半条街的人都围过来。人群里，一个青衣人没有笑。"; }
+    S.exp += de; renderBars();
+    play([
+      { who:"旁白", text:line, kind:"narr" },
+      { who:"旁白", text:"暴露度 " + (de >= 0 ? "+" + de : de), kind:"narr" }
+    ], function(){
+      if(k === 2){
+        showShiliao("一个青衣人，站在人群外，没有笑。他记下了什么。", "（演绎）", "演绎");
+      }
+      day2Night();
+    });
+  }
+
+  function day2Night(){
+    el.sceneTag.textContent = "燕王府 · 后堂";
+    play([
+      { who:"姚广孝", role:"燕王府僧人", text:"殿下，今日街上，可有人跟着你？" },
+      { who:"朱棣", role:"燕王", text:"有一个。青衣，不高。" },
+      { who:"姚广孝", role:"燕王府僧人", text:"那是布政司的人。葛诚……还没动。" },
+      { who:"朱棣", role:"燕王", text:"那就还有时间。" }
+    ], function(){
+      setLine("旁白", "", "判断这条情报：张昺开始清点卫所兵丁——是真是假？", "narr");
+      choose([
+        { label:"信", sub:"张昺确实在备战", onPick:function(){ day2Judge("true"); } },
+        { label:"不信", sub:"这是做给你看的", onPick:function(){ day2Judge("false"); } },
+        { label:"半信", sub:"先按兵不动", onPick:function(){ day2Judge("half"); } }
+      ]);
+    });
+  }
+
+  function day2Judge(v){
+    var line, dp = 0, de = 0;
+    if(v === "true"){ dp = 15; de = 4; line = "你选择相信。当夜，你把府中壮丁又点了一遍。"; }
+    if(v === "false"){ de = 20; line = "你选择不信。三日后，张昺的兵已经能叫出你府里每个人的名字。"; }
+    if(v === "half"){ dp = 8; de = 6; line = "你选择半信。该藏的藏了，该装的还在装。"; }
+    S.prep += dp; S.exp += de; renderBars();
+    play([
+      { who:"旁白", text:line, kind:"narr" },
+      { who:"旁白", text:"准备度 +" + dp + "，暴露度 +" + de, kind:"narr" }
+    ], function(){
+      if(S.exp >= 100){ failNow(); return; }
+      setLine("旁白", "", "第二日过去了。", "narr");
+      choose([{ label:"进入第 3 日", onPick:function(){ startDay3(); } }]);
+    });
+  }
+
+  /* ---------------- 第 3 日 ---------------- */
+  function startDay3(){
+    el.intelBox.innerHTML = ""; el.shiliaoBox.innerHTML = "";
+    el.dayLabel.textContent = "第 3 日 · 六月廿三";
+    el.sceneTag.textContent = "燕王府 · 后堂";
+    renderBars();
+    play([
+      { who:"旁白", text:"这一日，消息是从一个和尚嘴里传来的。", kind:"narr" },
+      { who:"姚广孝", role:"燕王府僧人", text:"殿下，湘王……阖宫自焚了。" },
+      { who:"朱棣", role:"燕王", text:"……", kind:"mono" },
+      { who:"姚广孝", role:"燕王府僧人", text:"建文派的兵围了荆州。湘王不肯就缚，点了一把火。" },
+      { who:"朱棣", role:"燕王", text:"他比我烈。" },
+      { who:"姚广孝", role:"燕王府僧人", text:"可殿下不能学他。" },
+      { who:"朱棣", role:"燕王", text:"对。我不能学他。活着，才有以后。" }
+    ], function(){
+      showIntel("今日情报 · 六月廿三", "湘王朱柏阖宫自焚。齐王、代王已废为庶人。削藩的刀，正在往北移。");
+      play([
+        { who:"旁白", text:"湘王死了。今天，你怎么演？", kind:"narr" }
+      ], chooseDay3);
+    });
+  }
+
+  function chooseDay3(){
+    el.sceneTag.textContent = "北平 · 街市";
+    setLine("旁白", "", "湘王死了。今天，你怎么演？", "narr");
+    choose([
+      { label:"借湘王之死「哭丧」", sub:"把悲伤演成疯态，合情合理", onPick:function(){ day3Act(0); } },
+      { label:"装作没听见", sub:"维持原样，最安全", onPick:function(){ day3Act(1); } },
+      { label:"去瓦子听书", sub:"从说书人嘴里听「削藩」", onPick:function(){ day3Act(2); } }
+    ]);
+  }
+
+  function day3Act(k){
+    var line, dp = 0, de = 0;
+    if(k === 0){ de = -8; dp = 5; line = "你披麻戴孝，逢人便哭，哭到一半又笑。路人说：「王爷这是伤心糊涂了。」"; }
+    if(k === 1){ de = -3; line = "你照旧晃荡，好像什么都没发生。"; }
+    if(k === 2){ de = 2; dp = 10; line = "说书人一拍醒木：「话说那前朝……」你坐在角落，听他把削藩讲成了一个兄弟相残的故事。散场时你低声说：「他讲的，比邸报真。」"; }
+    S.exp += de; S.prep += dp; renderBars();
+    play([
+      { who:"旁白", text:line, kind:"narr" },
+      { who:"旁白", text:"准备度 +" + dp + "，暴露度 " + (de >= 0 ? "+" + de : de), kind:"narr" }
+    ], day3Night);
+  }
+
+  function day3Night(){
+    el.sceneTag.textContent = "燕王府 · 后堂";
+    play([
+      { who:"姚广孝", role:"燕王府僧人", text:"殿下，三子还在南京。" },
+      { who:"朱棣", role:"燕王", text:"……", kind:"mono" },
+      { who:"姚广孝", role:"燕王府僧人", text:"朝廷若拿他们做人质，殿下就动不了。" },
+      { who:"朱棣", role:"燕王", text:"那你说，他们会放回来么？" },
+      { who:"姚广孝", role:"燕王府僧人", text:"会。黄子澄以为，放了，您就松了。" },
+      { who:"朱棣", role:"燕王", text:"那就让他们以为。" }
+    ], function(){
+      setLine("旁白", "", "判断这条情报：朝廷将放还三子——是真是假？", "narr");
+      choose([
+        { label:"信：这是麻痹之计，将计就计", onPick:function(){ day3Judge("true"); } },
+        { label:"不信：朝廷不会放人", onPick:function(){ day3Judge("false"); } },
+        { label:"半信：先派人去接", onPick:function(){ day3Judge("half"); } }
+      ]);
+    });
+  }
+
+  function day3Judge(v){
+    var line, dp = 0, de = 0;
+    if(v === "true"){ dp = 18; line = "你选择将计就计。三子回北平那日，你在城门口哭得像个真疯子——心里却在数日子。"; }
+    if(v === "false"){ de = 15; line = "你选择不信。可一个月后，三个儿子真的回来了，你却已经错过了最好的准备期。"; }
+    if(v === "half"){ dp = 10; de = 5; line = "你选择半信。派了人去接，也留了后手。"; }
+    S.prep += dp; S.exp += de; renderBars();
+    play([
+      { who:"旁白", text:line, kind:"narr" },
+      { who:"旁白", text:"准备度 +" + dp + "，暴露度 +" + de, kind:"narr" }
+    ], function(){
+      if(S.exp >= 100){ failNow(); return; }
+      sliceEnd();
+    });
+  }
+
+  function failNow(){
+    el.sceneTag.textContent = "结局 · 被识破";
+    play([
+      { who:"旁白", text:"葛诚连夜出府。天亮时，张昺的兵已经围了王府。", kind:"narr" },
+      { who:"旁白", text:"暴露度已满——你被识破了。", kind:"narr" }
+    ], function(){
+      setLine("旁白", "", "（正式版会回到当日清晨，保留已知情报重来。）", "narr");
+      choose([{ label:"重新开始", ghost:true, onPick:function(){ location.reload(); } }]);
+    });
+  }
+
+  function sliceEnd(){
+    el.sceneTag.textContent = "三日切片 · 结束";
+    play([
+      { who:"旁白", text:"三天过去了。你还活着。", kind:"narr" },
+      { who:"朱棣", role:"燕王", text:"还有十一天。", kind:"mono" }
+    ], function(){
+      setLine("旁白", "", "三日切片完成。暴露度 " + Math.round(S.exp) + " ／ 准备度 " + Math.round(S.prep) + "。正式版会从这里接着走到七月初四。", "narr");
+      choose([{ label:"重新开始", ghost:true, onPick:function(){ location.reload(); } }]);
+    });
+  }
+
+  $("startBtn").addEventListener("click", startDay1);
+  renderBars();
+})();
+</script>
+</body>
+</html>
