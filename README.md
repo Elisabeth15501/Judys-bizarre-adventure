@@ -73,7 +73,7 @@ npx serve .
 
 ```
 Judys-bizarre-adventure/
-├── index.html                 # 游戏本体（单文件，双击也能玩）
+├── index.html                 # 游戏本体（单文件自包含：立绘已内联，双击即玩）
 ├── scripts/
 │   ├── serve.py               # 本地开发服务器（Python 标准库）
 │   ├── playtest.js            # 冒烟测试：驱动原型走完三条分支

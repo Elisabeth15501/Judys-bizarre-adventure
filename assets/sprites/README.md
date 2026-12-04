@@ -35,6 +35,12 @@
 <img src="assets/sprites/zhudi-half.webp" alt="朱棣">
 ```
 
+**实际发布版是内联的**：`index.html` 里这张图已经以 base64 写进 `src`（+约 122KB），原因是单页托管只发 index.html，子目录一律 403。换了立绘后重跑：
+
+```bash
+python scripts/inline-portrait.py
+```
+
 `index.html` 里已经接好：`.portrait` 只在 `speaker === "朱棣"` 时加 `.on` 淡入；图片加载失败会自动隐藏整块，不会破版。
 
 ## 已知缺陷（别当成品用）
