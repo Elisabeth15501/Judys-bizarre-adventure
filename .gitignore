@@ -19,10 +19,8 @@ desktop.ini
 .idea/
 *.swp
 
-# 本地临时
+# 本地临时：截图与预览件（.tmp/ 放图，.tmp-*.png 是根目录下的临时裁图）
 *.log
 *.tmp
-
-# 本地截图/预览用的临时件
-.tmp/
+.tmp*
 _preview*.html
