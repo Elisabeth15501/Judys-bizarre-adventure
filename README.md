@@ -73,15 +73,23 @@ npx serve .
 
 ```
 Judys-bizarre-adventure/
-├── index.html                 # 游戏本体（单文件自包含：立绘已内联，双击即玩）
+├── index.html                 # 游戏本体（单文件自包含：贴图与立绘全部内联，双击即玩）
 ├── scripts/
 │   ├── serve.py               # 本地开发服务器（Python 标准库）
 │   ├── playtest.js            # 冒烟测试：驱动原型走完三条分支
 │   ├── minigame-test.js       # 小游戏点击链路测试（独立页）
-│   └── inline-minigame-test.js # 小游戏端到端测试（真正驱动 index.html 覆盖层）
+│   ├── inline-minigame-test.js # 小游戏端到端测试（真正驱动 index.html 覆盖层）
+│   ├── cutout-ui.py           # 白底贴图抠透明（纸本 / 金按钮），带三底自检图
+│   ├── prep-backgrounds.py    # 背景入库：统一尺寸 + 转 WebP
+│   ├── inline-assets.py       # assets/ 引用 ↔ data URI 互转（--restore 还原）
+│   ├── build-sprite.py        # 朱棣立绘切图（五帧 + 合图 + 坐标）
+│   ├── inline-portrait.py     # 立绘内联（历史遗留，现由 inline-assets.py 统一管）
+│   └── shot.js                # 无头 Chrome 截图，按场景出图，用来看 UI 有没有跑偏
 ├── prototype/
 │   └── minigames.html         # 小游戏独立验证页（先调手感，再接主线）
-├── assets/                    # 美术资源（当前只有程序占位）
+├── assets/
+│   ├── bg/                    # 场景背景（BG-02 日/夜、BG-05 燕王府）
+│   ├── ui/                    # 界面贴图（UI-01 纸本、UI-02/03 按钮、UI-14 底纹）
 │   └── sprites/               # 朱棣立绘精灵图（切图 + 合图 + 坐标 JSON）
 ├── docs/                      # 策划与考据文档
 │   ├── 00-总览与决策指南.md
@@ -95,8 +103,8 @@ Judys-bizarre-adventure/
 │   ├── 09-市井解谜小游戏方案.md
 │   ├── 10-人物设定表-美术用.md
 │   ├── 11-小游戏实现指南.md
-│   ├── 12-美术清单.md          # 给美术的完整工单（风格圣经 + 资产表 + 规格）
-│   └── images/                # UI 参考截图（v0.5）
+│   ├── 12-美术清单.md          # 给美术的完整工单（风格圣经 + 资产表 + 已交付清单）
+│   └── images/                # UI 参考截图 + 美术合并参考图
 ├── .github/
 │   ├── ISSUE_TEMPLATE/        # 缺陷 / 剧情提案模板
 │   ├── workflows/smoke.yml    # 每次推送自动跑冒烟测试
@@ -116,11 +124,12 @@ Judys-bizarre-adventure/
 |---|---|
 | 历史考据 | 已完成（见 `docs/01-历史考据.md`） |
 | 核心玩法（D+E 融合） | 已完成（见 `docs/06-核心玩法-D+E融合.md`） |
-| 可点击原型 | **第 1–7 日可玩**（`index.html`，v0.5） |
+| 可点击原型 | **第 1–7 日可玩**（`index.html`，v0.6） |
 | 小游戏 | **第 2 日《验引》、第 3 日《听书》已接进主线** |
-| UI 重构 | **v0.5 按参考图重做**：满屏夜景 + 顶部读数 + 底部纸本 + 右下切角选项 |
-| 立绘 | 朱棣半身/头肩/头部/全身/剪影五帧已入库（占位，非最终美术） |
-| 美术资产 | **全部缺失**，工单见 `docs/12-美术清单.md` |
+| UI 贴图化 | **v0.6 换真图**：纸本对话框（UI-01）、金按钮（UI-02/03）、整体底纹（UI-14）已替掉 CSS 合成 |
+| 背景 | **3 张实景已进游戏**：北平街·日／夜、燕王府内；按地名自动切图 |
+| 立绘 | 朱棣五帧已入库；府内戏出场，街市戏隐藏；仍是占位图，等 CH-02 疯态 |
+| 美术资产 | 背景与核心 UI 已交付，其余见 `docs/12-美术清单.md` 的「已交付清单」 |
 | 第 8–14 日 | 待开发 |
 | 数值平衡 | 已有初步标定，待实机跑通过率后收敛 |
 
@@ -153,6 +162,30 @@ runMinigame("yan-yin", function(r){
 **铁律：找不到实现就静默回调。** 任何分支都不能让玩家卡在无路可走的地方。
 
 两条信息链是通的：第 2 日查出的「假路引」会在**第 6 日变成证据卡**（有证据的指认是推理，没证据的是抽签）；第 3 日听懂的三个法子会在**第 5 日的表演里减暴露度**。
+
+---
+
+## 美术贴图怎么接进来
+
+`index.html` 里的图全是内联的（`data:image/webp;base64,…`）——WorkBuddy 的单页托管只发 `index.html`，子目录一律 403。原件都在 `assets/`，改图走三步：
+
+```bash
+python scripts/inline-assets.py --restore   # data URI 换回 assets/ 路径，CSS 才读得懂
+# …改图 / 换图…
+python scripts/inline-assets.py             # 重新内联（index.html 会到 1.6MB 上下，正常）
+```
+
+新素材入库：
+
+- 白底贴图先抠透明 → `python scripts/cutout-ui.py`。它会顺手输出 `assets/ui/cutout-preview.png`（暗底／棋盘格／米白底三联），**白毛边在这张图上一眼就能看出来**。
+- 背景 → `python scripts/prep-backgrounds.py`，统一尺寸转 WebP，不调色（原图的明暗已经是设计的一部分）。
+- 想看一眼效果 → `node scripts/shot.js`，无头 Chrome 按场景出四张到 `.tmp/`：标题、府内、街市选项、入夜。
+
+UI 有三条不能破的规矩：
+
+1. **纸本是九宫格**：`border-image: url(ui-01-paper) 108 fill / 24px round`。换纸必须重新量 108 这个切点（它对应四角那两道细描边的位置），否则描边会变粗或断开。
+2. **按钮靠独立贴图换悬停**，不用 `filter: brightness()`——那会把文字一起漂白，而真金的反光不只是变亮。
+3. **别在贴图件上再叠 `clip-path`**：两套造形叠一起会出双层边。旧的 CSS 纸边、切角多边形已经删干净了。
 
 ---
 

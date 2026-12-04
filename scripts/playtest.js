@@ -10,7 +10,9 @@ function mkEl(id){
   const cls = new Set();
   return {
     id, _text:"", _html:"", className:"", style:{},
-    children:[], _listeners:{},
+    children:[], _listeners:{}, _attrs:{},
+    getAttribute(k){ return this._attrs[k] !== undefined ? this._attrs[k] : null; },
+    setAttribute(k,v){ this._attrs[k] = String(v); },
     classList:{ add(c){cls.add(c);}, remove(c){cls.delete(c);}, contains(c){return cls.has(c);},
                  toggle(c,on){ if(on===undefined) on=!cls.has(c); if(on) cls.add(c); else cls.delete(c); return on; } },
     set textContent(v){ this._text = String(v); },
