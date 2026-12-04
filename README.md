@@ -76,7 +76,10 @@ Judys-bizarre-adventure/
 ├── index.html                 # 游戏本体（单文件，双击也能玩）
 ├── scripts/
 │   ├── serve.py               # 本地开发服务器（Python 标准库）
-│   └── playtest.js            # 冒烟测试：驱动原型走完三条分支
+│   ├── playtest.js            # 冒烟测试：驱动原型走完三条分支
+│   └── minigame-test.js       # 小游戏点击链路测试（验引／听书）
+├── prototype/
+│   └── minigames.html         # 小游戏独立验证页（先调手感，再接主线）
 ├── docs/                      # 策划与考据文档
 │   ├── 00-总览与决策指南.md
 │   ├── 01-历史考据.md
@@ -87,7 +90,8 @@ Judys-bizarre-adventure/
 │   ├── 07-对话框脚本-第1至3日.md
 │   ├── 08-对话框脚本-第4至7日.md
 │   ├── 09-市井解谜小游戏方案.md
-│   └── 10-人物设定表-美术用.md
+│   ├── 10-人物设定表-美术用.md
+│   └── 11-小游戏实现指南.md
 ├── .github/
 │   ├── ISSUE_TEMPLATE/        # 缺陷 / 剧情提案模板
 │   ├── workflows/smoke.yml    # 每次推送自动跑冒烟测试

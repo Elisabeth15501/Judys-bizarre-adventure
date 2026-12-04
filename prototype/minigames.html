@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>市井小游戏 · 独立验证页</title>
+<style>
+:root{
+  --teal:#5E8C8A; --teal-d:#3F6866; --paper:#F3EFE2; --paper-2:#EDE7D6;
+  --ink:#2C2A26; --muted:#7A756A; --line:#D6CFBB; --red:#9B3A2E;
+  --gold:#A6A14A; --ok:#4A7C59;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  font-size:14px; line-height:1.7;
+}
+.shell{max-width:880px;margin:0 auto;padding:24px 20px 60px}
+header h1{font-size:19px;font-weight:600;margin:0 0 4px}
+.sub{color:var(--muted);font-size:12.5px;margin:0 0 16px}
+nav{display:flex;gap:8px;margin-bottom:18px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.tab{
+  font:inherit;font-size:13px;padding:7px 16px;border:1px solid var(--line);
+  background:transparent;color:var(--muted);border-radius:6px;cursor:pointer;
+}
+.tab.active{background:var(--teal);color:#fff;border-color:var(--teal)}
+.tab:hover:not(.active){border-color:var(--teal);color:var(--teal-d)}
+
+.mg-head{margin-bottom:14px}
+.mg-head h2{font-size:15px;font-weight:600;margin:0 0 4px}
+.mg-head p{color:var(--muted);font-size:12.5px;margin:0}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:720px){.grid{grid-template-columns:1fr}}
+
+.yin{
+  background:var(--paper-2); border:1px solid var(--line); border-radius:4px;
+  padding:20px 22px 26px; position:relative;
+  font-family:"Songti SC","SimSun",Georgia,serif;
+  box-shadow:0 1px 0 #fff inset;
+}
+.yin::before{
+  content:"路 引"; position:absolute; top:10px; right:14px;
+  font-size:11px; letter-spacing:4px; color:var(--muted);
+}
+.yin-row{display:flex;gap:10px;padding:5px 0;border-bottom:1px dotted #DED7C2}
+.yin-row:last-of-type{border-bottom:0}
+.yin-k{color:var(--muted);font-size:12px;min-width:52px;letter-spacing:1px}
+.yin-v{font-size:14px;letter-spacing:1px}
+.yin-v em{font-style:normal;border-bottom:1px solid var(--red);padding-bottom:1px}
+.seal{
+  position:absolute;right:20px;bottom:18px;width:52px;height:52px;
+  border:2px solid var(--red);border-radius:2px;overflow:hidden;
+  transform:rotate(-6deg);opacity:.8;background:transparent;
+}
+.seal span{
+  position:absolute;left:-24px;top:10px;font-size:15px;color:var(--red);
+  letter-spacing:-2px;white-space:nowrap;font-family:"Songti SC",serif;
+}
+.seal-note{position:absolute;right:20px;bottom:2px;font-size:10px;color:var(--muted)}
+
+.cards{display:flex;flex-direction:column;gap:8px}
+.card{
+  border:1px solid var(--line);border-radius:6px;background:#FBF8EF;
+  padding:10px 14px;cursor:pointer;transition:border-color .12s;
+}
+.card:hover{border-color:var(--teal)}
+.card-hd{display:flex;justify-content:space-between;align-items:center}
+.card-name{font-size:13.5px;font-weight:500}
+.card-tag{font-size:11.5px;color:var(--muted)}
+.card-body{display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-size:13px;color:#4A463E}
+.card.open .card-body{display:block}
+.card.open{border-color:var(--teal)}
+.card.marked{border-color:var(--ok);background:#F0F5EC}
+.card.marked .card-tag{color:var(--ok)}
+.card.bad{border-color:var(--red);background:#F8EFEC}
+.card.bad .card-tag{color:var(--red)}
+.card.off{opacity:.45}
+
+.btnrow{display:flex;gap:8px;margin-top:10px}
+.btn{
+  font:inherit;font-size:12.5px;padding:5px 12px;border-radius:5px;
+  border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;
+}
+.btn:hover{border-color:var(--teal);color:var(--teal-d)}
+.btn.primary{background:var(--teal);color:#fff;border-color:var(--teal)}
+.btn.primary:hover{background:var(--teal-d)}
+.btn.ghost{background:transparent;color:var(--muted)}
+
+.status{
+  margin-top:16px;padding:10px 14px;background:#FBF8EF;border:1px solid var(--line);
+  border-radius:6px;display:flex;justify-content:space-between;align-items:center;font-size:13px;
+}
+.status b{color:var(--teal-d)}
+
+.stage-box{
+  background:#FBF8EF;border:1px solid var(--line);border-radius:6px;
+  padding:16px 18px;min-height:300px;max-height:420px;overflow-y:auto;
+}
+.line{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px dotted #E4DDCA}
+.line:last-child{border-bottom:0}
+.dot{
+  flex:0 0 auto;width:13px;height:13px;border-radius:50%;border:1px solid var(--muted);
+  margin-top:6px;cursor:pointer;background:transparent;
+}
+.dot.on{background:var(--gold);border-color:var(--gold)}
+.txt{flex:1;font-size:13.5px}
+.narr{color:#4A463E}
+
+.result{border:1px solid var(--teal);border-radius:8px;padding:16px 18px;background:#F1F5F2}
+.result h3{font-size:15px;margin:0 0 8px;font-weight:600}
+.result .kv{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:8px 0}
+.result .kv b{color:var(--ink)}
+.result p{margin:8px 0 0;font-size:13px}
+.result.fail{border-color:var(--red);background:#F8EFEC}
+
+.shiliao{
+  margin-top:14px;border-left:3px solid var(--gold);padding:10px 14px;
+  background:#F7F3E4;font-family:"Songti SC",serif;font-size:12.5px;color:#4A463E;
+}
+.shiliao .src{color:var(--muted);font-size:11.5px;margin-top:6px}
+.badge{
+  display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:3px;
+  background:var(--teal);color:#fff;margin-right:6px;vertical-align:1px;
+}
+.badge.deb{background:var(--gold)}
+.badge.ded{background:#8A6A4A}
+
+.hint{font-size:12px;color:var(--muted);margin-top:10px}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <h1>市井小游戏 · 独立验证页</h1>
+    <p class="sub">第 2 日《验引》／第 3 日《听书》。先在这里调手感与文案，验证通过再接进 index.html 主线。</p>
+    <nav>
+      <button class="tab active" data-mg="yanyin">甲 · 验引</button>
+      <button class="tab" data-mg="tingshu">丁 · 听书</button>
+    </nav>
+  </header>
+  <main id="stage"></main>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var stage = document.getElementById("stage");
+
+  function div(cls, html){
+    var d = document.createElement("div");
+    if (cls) d.className = cls;
+    if (html != null) d.innerHTML = html;
+    return d;
+  }
+  function btn(label, cls, fn){
+    var b = document.createElement("button");
+    b.className = "btn" + (cls ? " " + cls : "");
+    b.textContent = label;
+    b.addEventListener("click", function(e){ e.stopPropagation(); fn(); });
+    return b;
+  }
+
+  /* ================= 甲 · 验引 ================= */
+
+  var YIN_CARDS = [
+    { id:"height", label:"身长", detail:"这人比你矮半个头。你七尺有余，他站直了也只到你眉骨。",
+      conflict:true, why:"引上写「身长五尺三寸」，差得太远。体貌是路引必填项，不是随便写的。" },
+    { id:"face", label:"年貌", detail:"面色发黄，看着四十出头，须也不多。",
+      conflict:false, why:"引上写「年三十七、面色紫棠」，紫棠本就是深色。路上风霜会让人显老——这条对不上，但你没法证明。",
+      isNoise:true },
+    { id:"hand", label:"手", detail:"虎口和食指内侧一层厚茧，指甲短。",
+      conflict:true, why:"引上写「贩绢为业」。搬绢磨的是掌心，不是虎口——那是握刀的茧。" },
+    { id:"seal", label:"印", detail:"半方印。印色浮在纸面上，边缘字口发糊。",
+      conflict:true, why:"路引是半印勘合，官库存另一半，归程要缴销比对。真印吃进纸里，假印只在纸面——这方印是后补的。" },
+    { id:"date", label:"期限", detail:"引上写「限五月内回」。",
+      conflict:true, why:"今日是建文元年六月廿三。这张引过期快一个月了——他早该走了，却没走。" }
+  ];
+
+  function renderYanYin(){
+    stage.innerHTML = "";
+    var head = div("mg-head",
+      "<h2>甲 ·《验引》｜城门盘查</h2>" +
+      "<p>你被一个青衣人盯了两日。今日让张玉把他堵在巷口，借口盘查，翻他的路引。<b>五处可疑，找出三处即通过。</b></p>");
+    stage.appendChild(head);
+
+    var st = { found:0, wrong:0, chances:2, retried:false, open:null };
+
+    var grid = div("grid");
+    var yin = div("yin");
+    yin.innerHTML =
+      '<div class="yin-row"><span class="yin-k">籍贯</span><span class="yin-v">虹县 十四都 王二</span></div>' +
+      '<div class="yin-row"><span class="yin-k">年</span><span class="yin-v">三十七</span></div>' +
+      '<div class="yin-row"><span class="yin-k">身长</span><span class="yin-v"><em>五尺三寸</em></span></div>' +
+      '<div class="yin-row"><span class="yin-k">面色</span><span class="yin-v">紫棠 · 微须</span></div>' +
+      '<div class="yin-row"><span class="yin-k">执业</span><span class="yin-v"><em>贩绢为业</em></span></div>' +
+      '<div class="yin-row"><span class="yin-k">去处</span><span class="yin-v">往北平府</span></div>' +
+      '<div class="yin-row"><span class="yin-k">期限</span><span class="yin-v"><em>限五月内回</em></span></div>' +
+      '<div class="yin-row"><span class="yin-k">行李</span><span class="yin-v">绢十匹</span></div>' +
+      '<div class="seal"><span>北平府印</span></div>' +
+      '<div class="seal-note">（半印）</div>';
+    grid.appendChild(yin);
+
+    var wrapR = div("");
+    var cardsEl = div("cards");
+
+    YIN_CARDS.forEach(function(c, i){
+      var card = div("card");
+      card.innerHTML =
+        '<div class="card-hd"><span class="card-name">' + c.label + '</span>' +
+        '<span class="card-tag">未验</span></div>' +
+        '<div class="card-body">' + c.detail + '<div class="btnrow"></div></div>';
+      var row = card.querySelector(".btnrow");
+      row.appendChild(btn("记下矛盾", "primary", function(){ judge(card, c, true); }));
+      row.appendChild(btn("划掉", "ghost", function(){ skip(card, c); }));
+      card.addEventListener("click", function(){
+        if (card.classList.contains("marked") || card.classList.contains("bad") || card.classList.contains("off")) return;
+        var wasOpen = card.classList.contains("open");
+        Array.prototype.forEach.call(cardsEl.children, function(x){ x.classList.remove("open"); });
+        if (!wasOpen) card.classList.add("open");
+      });
+      cardsEl.appendChild(card);
+    });
+    wrapR.appendChild(cardsEl);
+    grid.appendChild(wrapR);
+    stage.appendChild(grid);
+
+    var statusEl = div("status");
+    stage.appendChild(statusEl);
+
+    var resultEl = div("");
+    stage.appendChild(resultEl);
+
+    function update(){
+      statusEl.innerHTML =
+        "已记 <b>" + st.found + "</b> 处矛盾　·　疏忽余量 <b>" + st.chances + "</b> 次" +
+        "<span style='font-size:11.5px;color:#7A756A'>　（记错或误划真线索都会占一次）</span>";
+      if (st.found >= 3 && !resultEl.dataset.done){
+        if (!statusEl.querySelector(".settle")){
+          var s = btn(st.found >= 4 ? "收手结算" : "够了，收手（还可再查）", "primary", function(){ settle(st.found >= 4 ? 4 : 3); });
+          s.classList.add("settle");
+          statusEl.appendChild(s);
+        }
+      }
+    }
+
+    function judge(card, c, isConflict){
+      if (card.classList.contains("marked") || card.classList.contains("bad") || card.classList.contains("off")) return;
+      card.classList.remove("open");
+      var tag = card.querySelector(".card-tag");
+      if (c.conflict){
+        card.classList.add("marked");
+        tag.textContent = "已记矛盾";
+        st.found++;
+      } else {
+        card.classList.add("bad");
+        tag.textContent = "对不上，但没法证明";
+        st.wrong++;
+        st.chances--;
+        var body = card.querySelector(".card-body");
+        var tip = div("", "<span style='color:#9B3A2E'>" + c.why + "</span>");
+        body.appendChild(tip);
+      }
+      if (st.chances <= 0 && st.found < 3) return fail();
+      update();
+    }
+
+    function skip(card, c){
+      if (card.classList.contains("marked") || card.classList.contains("bad") || card.classList.contains("off")) return;
+      card.classList.remove("open");
+      card.classList.add("off");
+      var tag = card.querySelector(".card-tag");
+      if (c.conflict){
+        // 划掉了本来就该记的一条：这是真的疏忽
+        tag.textContent = "划掉了——本是对的";
+        st.wrong++;
+        st.chances--;
+        if (st.chances <= 0 && st.found < 3) return fail();
+      } else {
+        tag.textContent = "划掉，对的";
+      }
+      update();
+    }
+
+    function fail(){
+      if (!st.retried){
+        showResult(false, true);
+        return;
+      }
+      settle(0);
+    }
+
+    function showResult(pass, canRetry){
+      resultEl.dataset.done = "1";
+      resultEl.innerHTML = "";
+      var box = div("result" + (pass ? "" : " fail"));
+      box.appendChild(div("", "<h3>" + (pass ? "盘查有获" : "盘查失败") + "</h3>"));
+      if (!pass){
+        box.appendChild(div("", "<p>你连错两处，张玉的手已经按在刀上了。那人反倒笑了：「王驾查得仔细。」</p>" +
+          "<p>你只能说：「滚。」他走了。你什么也没查出来，只知道——他在看你。</p>"));
+      }
+      box.appendChild(div("kv",
+        "<span>记下矛盾 <b>" + st.found + "</b> 处</span>" +
+        "<span>误判 <b>" + st.wrong + "</b> 次</span>"));
+      var row = div("btnrow");
+      if (canRetry){
+        row.appendChild(btn("再查一遍（暴露度 +5）", "primary", function(){
+          st.retried = true; st.chances = 2; st.wrong = 0;
+          resultEl.innerHTML = ""; delete resultEl.dataset.done;
+          var s = statusEl.querySelector(".settle"); if (s) s.remove();
+          update();
+        }));
+        row.appendChild(btn("不查了，走", "ghost", function(){ settle(0); }));
+      } else {
+        row.appendChild(btn("重新开始", "ghost", function(){ renderYanYin(); }));
+      }
+      box.appendChild(row);
+      resultEl.appendChild(box);
+    }
+
+    function settle(found){
+      resultEl.dataset.done = "1";
+      resultEl.innerHTML = "";
+      var pass = found >= 3;
+      var box = div("result" + (pass ? "" : " fail"));
+      box.appendChild(div("", "<h3>" + (pass ? "你查出了他的底" : "这一趟白查") + "</h3>"));
+
+      if (pass){
+        var lines = [];
+        lines.push("▲ 那半方印是浮在纸上的。真印吃进纸里，假印只在纸面。");
+        lines.push("【朱棣｜燕王】印是后补的。官库里那半方，对不上。");
+        if (found >= 4){
+          lines.push("▲ 引上写「限五月内回」。今日六月廿三。他早该走了。");
+          lines.push("【朱棣｜燕王】不走的探子，是在等话。");
+        }
+        lines.push("▲ 你忽然明白：他不是来看你疯的。他是来等你「不疯」的。");
+        box.appendChild(div("", "<p>" + lines.join("<br>") + "</p>"));
+        box.appendChild(div("kv",
+          "<span>线索 <b>" + (found >= 4 ? "假路引 ＋ 滞留待命" : "假路引") + "</b></span>" +
+          "<span>准备度 <b>+" + (found >= 4 ? 15 : 10) + "</b></span>" +
+          "<span>暴露度 <b>+" + (st.retried ? 5 : 0) + "</b></span>" +
+          "<span>第 6 日证据卡 <b>" + (found >= 4 ? "＋1" : "—") + "</b></span>"));
+      } else {
+        box.appendChild(div("", "<p>你只知道这人不对，却指不出哪里不对。<br>没有凭据的怀疑，在自己人面前说不出口。</p>"));
+        box.appendChild(div("kv",
+          "<span>线索 <b>软（此人有问题）</b></span>" +
+          "<span>暴露度 <b>+12</b></span>"));
+      }
+
+      var row = div("btnrow");
+      row.appendChild(btn("重来一次", "ghost", function(){ renderYanYin(); }));
+      box.appendChild(row);
+
+      box.appendChild(div("shiliao",
+        '<span class="badge">史实</span>凡军民出百里之外不给引者，军以逃军论，民以私度关津论。无文引私度关津者，杖八十。' +
+        '<div class="src">——《大明律·兵律·关津》</div>' +
+        '<div style="margin-top:10px"><span class="badge">史实</span>路引由本人所在地官衙具写，填明籍贯、年龄、职业、身高、相貌、路线与旅行目的；采用半印勘合，引上一半印，官府存档一半印，归程缴销比对。</div>' +
+        '<div class="src">——明代路引制度通行记载</div>' +
+        '<div style="margin-top:10px"><span class="badge deb">争议</span>体貌项细到「无须／微须、方面／瓜子面、白／黑／紫棠色」的格式，出自万历年间吕坤《实政录》，不能直接当作建文实况。本作据其合理还原。</div>' +
+        '<div style="margin-top:10px"><span class="badge ded">演绎</span>「印是后补的」这一具体判断为合理演绎，非史料记载。</div>'));
+      resultEl.appendChild(box);
+      resultEl.scrollIntoView({ behavior:"smooth", block:"nearest" });
+    }
+
+    update();
+  }
+
+  /* ================= 丁 · 听书 ================= */
+
+  var STORY = [
+    { t:"话说前朝有位公爷，得罪了上头，眼看就要拿他。", key:false },
+    { t:"他没跑。跑了就是认了。", key:false },
+    { t:"他病了。病要病得像——先得把自个儿信了。", key:true,
+      why:"这话不像说书。说书人讲情节，不教法子。" },
+    { t:"家里请了三个郎中，都瞧不出所以然。", key:false },
+    { t:"疯子不怕人看，怕的是没人看。没人看的时候，你得记着自个儿在演。", key:true,
+      why:"他点破了「演」这个字。台下没有疯子，只有一个装疯的人听得懂。" },
+    { t:"后来那公爷在街上抢了个馍，被人按在地上打了半死。", key:false },
+    { t:"打完了，他躺在地上笑。", key:false },
+    { t:"最要紧的一句：别在同一个地方疯两回。", key:true,
+      why:"这不是故事里的话。这是叮嘱。" },
+    { t:"那公爷后来怎么着了？书里没写。", key:false },
+    { t:"今日就到这儿。客官赏两个钱。", key:false }
+  ];
+
+  function renderTingShu(){
+    stage.innerHTML = "";
+    stage.appendChild(div("mg-head",
+      "<h2>丁 ·《听书》｜瓦子勾栏</h2>" +
+      "<p>台上那人拍了一记醒木，说「今日不说五代，说个近事」。<b>听着不对劲的句子，点句末的圆点记下来。</b></p>"));
+
+    var st = { idx:0, marks:{} };
+    var box = div("stage-box");
+    stage.appendChild(box);
+
+    var foot = div("status");
+    var hint = div("hint", "点圆点＝记下这句；再点一次取消。");
+    stage.appendChild(foot);
+    stage.appendChild(hint);
+
+    var resultEl = div("");
+    stage.appendChild(resultEl);
+
+    var nextBtn = btn("继续 ▸", "primary", step);
+    foot.innerHTML = "<span>第 <b>0</b> / 10 句</span>";
+    foot.appendChild(nextBtn);
+
+    function step(){
+      if (st.idx >= STORY.length) return settle();
+      var idx = st.idx;
+      var line = STORY[idx];
+      var row = div("line");
+      var dot = document.createElement("span");
+      dot.className = "dot";
+      dot.title = "记下这句";
+      dot.addEventListener("click", function(){
+        if (st.marks[idx]){ delete st.marks[idx]; dot.classList.remove("on"); }
+        else { st.marks[idx] = true; dot.classList.add("on"); }
+      });
+      var txt = div("txt", line.t);
+      row.appendChild(dot);
+      row.appendChild(txt);
+      box.appendChild(row);
+      box.scrollTop = box.scrollHeight;
+      st.idx++;
+      foot.querySelector("b").textContent = st.idx;
+      if (st.idx >= STORY.length){
+        nextBtn.textContent = "听完了，回想一下";
+      }
+    }
+
+    function settle(){
+      nextBtn.style.display = "none";
+      var right = 0, wrong = 0;
+      Object.keys(st.marks).forEach(function(k){
+        if (STORY[k].key) right++; else wrong++;
+      });
+
+      resultEl.innerHTML = "";
+      var pass = right >= 3;
+      var part = right === 2;
+      var box2 = div("result" + (pass || part ? "" : " fail"));
+      box2.appendChild(div("", "<h3>" + (pass ? "你听懂了" : part ? "听懂了一半" : "白听一场") + "</h3>"));
+
+      if (pass){
+        box2.appendChild(div("", "<p>" +
+          "▲ 「别在同一个地方疯两回。」<br>" +
+          "▲ 他说这句时，眼睛扫过台下。扫到你身上，停了一停。又走了。<br>" +
+          "【朱棣｜燕王】……他在跟谁说话？</p>" +
+          "<p>【姚广孝｜燕王府僧人】殿下听出来了？北平城里这样的人不少。他们不敢说，就编成故事说。</p>"));
+      } else if (part){
+        box2.appendChild(div("", "<p>你抓到了两句，但第三句滑过去了。<br>回去的路上你一直想，想不起来是哪一句。</p>"));
+      } else {
+        box2.appendChild(div("", "<p>你只听了个热闹。台上那人收钱时看了你一眼，什么也没说。</p>"));
+      }
+
+      box2.appendChild(div("kv",
+        "<span>记对 <b>" + right + "</b> 句</span>" +
+        "<span>记错 <b>" + wrong + "</b> 句</span>" +
+        "<span>暴露度 <b>+" + (wrong >= 2 ? 8 : 0) + "</b></span>" +
+        "<span>解锁 <b>" + (pass ? "按说书人说的演" : part ? "弱化版" : "—") + "</b></span>"));
+
+      if (pass || part){
+        box2.appendChild(div("", "<p style='color:#3F6866'>※ 第 3 日之后的表演选项新增「按说书人说的演」：同一表演强度下，暴露度更低。</p>"));
+      }
+
+      var row = div("btnrow");
+      row.appendChild(btn("再听一遍", "ghost", function(){ renderTingShu(); }));
+      box2.appendChild(row);
+
+      box2.appendChild(div("shiliao",
+        '<span class="badge">史实</span>明初市井有「说话」一门，说书人以讲史、平话为业，多在瓦子勾栏演出。洪武年间北平为军卫重镇，元大都遗留的瓦子仍在。' +
+        '<div class="src">——明初市井与北平城市形态通行记载</div>' +
+        '<div style="margin-top:10px"><span class="badge ded">演绎</span>说书人借前朝旧事教人避祸、且所教内容恰好对应本作核心机制，为设计演绎。'));
+      resultEl.appendChild(box2);
+      resultEl.scrollIntoView({ behavior:"smooth", block:"nearest" });
+    }
+
+    step();
+  }
+
+  /* ================= 路由 ================= */
+
+  var tabs = document.querySelectorAll(".tab");
+  Array.prototype.forEach.call(tabs, function(t){
+    t.addEventListener("click", function(){
+      Array.prototype.forEach.call(tabs, function(x){ x.classList.remove("active"); });
+      t.classList.add("active");
+      if (t.dataset.mg === "yanyin") renderYanYin(); else renderTingShu();
+    });
+  });
+
+  renderYanYin();
+})();
+</script>
+</body>
+</html>
