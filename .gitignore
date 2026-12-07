@@ -24,3 +24,8 @@ desktop.ini
 *.tmp
 .tmp*
 _preview*.html
+_phone*.html
+_measure.html
+
+# WorkBuddy 工作区记忆，不进仓库
+.workbuddy/
