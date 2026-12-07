@@ -5,8 +5,6 @@
 
 [![冒烟测试](https://github.com/Elisabeth15501/Judys-bizarre-adventure/actions/workflows/smoke.yml/badge.svg)](https://github.com/Elisabeth15501/Judys-bizarre-adventure/actions/workflows/smoke.yml)
 
-**线上试玩**：<https://elisabeth15501.github.io/Judys-bizarre-adventure/>
-
 ---
 
 ## 这是什么
@@ -231,9 +229,9 @@ node scripts/inline-minigame-test.js # 覆盖层：接进主线后仍然点得�
 
 ## 部署
 
-推送到 `main` 后，GitHub Pages 自动从仓库根目录发布。
+游戏在游点灵（Craft）平台上线后，这里补上官方发布链接。
 
-线上地址：<https://elisabeth15501.github.io/Judys-bizarre-adventure/>
+> 旧的 GitHub Pages 公开链接已下线（参赛要求「未在其他赛事获奖或公开发表」）。投稿问卷只填游点灵官方发布链接。
 
 ---
 
