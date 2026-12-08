@@ -282,10 +282,15 @@ if (back2) back2.click();
 check("听书结果写入 S.storyteller=2", BB.S.storyteller === 2, "实际 " + BB.S.storyteller);
 check("听书线索写入 S.clues", !!BB.S.clues["storyteller-method"]);
 
-/* ---------- 收尾：主流程还能继续 ---------- */
-advance(() => /结局|切片/.test(els.sceneTag.textContent || ""), 400);
-check("小游戏后主流程能继续推进到第 7 日", (els.dayLabel.textContent || "").includes("第 7 日"),
-  els.dayLabel.textContent);
+/* ---------- 收尾：主流程还能继续 ----------
+   D8–D14 已实装，七日不再是终点：小游戏跑完后主流程应推进到第 8 日或之后
+   （day>=8 / 结局场景均可），不再以旧「七日切片」为终点断言。 */
+advance(() => /结局|切片/.test(els.sceneTag.textContent || "") ||
+              /第 (8|9|10|11|12|13|14) 日/.test(els.dayLabel.textContent || ""), 400);
+check("小游戏后主流程能继续推进到第 8 日或之后",
+  /第 (8|9|10|11|12|13|14) 日/.test(els.dayLabel.textContent || "") ||
+  /结局|切片/.test(els.sceneTag.textContent || ""),
+  "dayLabel=" + els.dayLabel.textContent + " scene=" + els.sceneTag.textContent);
 
 /* ---------- 输出 ---------- */
 let bad = 0;

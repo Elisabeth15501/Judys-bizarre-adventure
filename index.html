@@ -368,9 +368,11 @@
   }
   @keyframes breathe{0%,100%{opacity:.35}50%{opacity:.8}}
 
-  /* ---------- 右下选项 ---------- */
+  /* ---------- 右下选项 ----------
+     选项移入纸本内部右下（.choices 是 .dock 子节点，bottom 相对 dock 内部）；
+     paper 自带 24vw 右 padding，正文居中偏左，不会压字。 */
   .choices{
-    position:absolute; right:3.6vw; bottom:calc(var(--dock-h) + var(--choice-gap)); z-index:14;
+    position:absolute; right:3.6vw; left:auto; bottom:1.8vh; z-index:14;
     width:clamp(178px,16vw,232px);
     display:grid; grid-template-columns:repeat(var(--choice-cols),minmax(0,1fr));
     gap:var(--choice-gap); align-items:stretch;
@@ -617,6 +619,23 @@
   .mg-badge.deb{background:#8A7A3A}
   .mg-badge.ded{background:#8A5A44}
   .mg-hint{font-size:11.5px; color:rgba(43,37,25,.55); margin-top:8px}
+  /* 己《拆字》：密文诗笺 + 四字填格 */
+  .mg-poem{
+    font-family:var(--serif); font-size:14px; line-height:2.1; letter-spacing:2px;
+    color:#3B3223; background:linear-gradient(180deg,#EEE7D2,#E4DCC5);
+    border:1px solid rgba(138,107,50,.35); padding:14px 18px 12px; box-shadow:inset 0 0 26px rgba(255,255,255,.35);
+  }
+  .mg-chai-rule{font-size:11.5px; letter-spacing:1px; color:rgba(158,63,53,.85); margin-top:8px; font-family:inherit}
+  .mg-chai-grid{display:flex; gap:10px; margin:12px 0 4px}
+  .mg-chai-cell{
+    width:52px; height:52px; display:flex; align-items:center; justify-content:center;
+    font-family:var(--serif); font-size:22px; color:rgba(43,37,25,.45);
+    border:1px dashed rgba(138,107,50,.45); background:rgba(252,248,236,.7);
+  }
+  .mg-chai-cell.on{
+    border:1px solid rgba(138,107,50,.75); background:#FCF8EC;
+    color:#3B3223; box-shadow:0 0 10px rgba(210,172,99,.45);
+  }
   .hidden{display:none !important}
 
   /* ---------- 窄屏 ---------- */
@@ -636,7 +655,16 @@
      手机上改成四条横带：HUD / 情报卡 / 立绘 / 纸本，选项夹在立绘与纸本之间；
      史笔小札不再占车道，改成"点一下就走"的浮层。 */
   @media(max-width:900px){
-    /* 宽度断点只管排列与 HUD，尺度仍由根函数出（--dock-h 不在此重定义） */
+    /* 宽度断点管排列；竖屏三改（用户实测 830×1080 反馈）在此覆盖尺度：
+       ① 立绘缩小（.78×短边）：头顶与 HUD 底缘留出明显空隙，胸口以下被纸本压住；
+       ② 纸本降占比（.42×短边，190px 起步、240px 封顶）：390×844 下 ≤ 屏高 34%；
+       ③ 选项移入纸本内部下沿（见下方 .choices）。 */
+    :root{
+      --port-h:clamp(220px,calc(.78 * var(--s)),480px);
+      --k-dock:.42; --dock-min:190px;
+      --dock-h:clamp(var(--dock-min),calc(var(--k-dock) * var(--s)),240px);
+      --choice-cols:3;
+    }
     .hud{padding:1.4dvh 3vw 0; gap:8px; flex-wrap:wrap}
     .hud .side{gap:6px}
     .hud .mid{gap:8px; justify-content:flex-end}
@@ -644,17 +672,17 @@
     .stat.exp .num,.stat.prep .num{font-size:14px}
     .stat.prep .goal{font-size:10px}
 
-    .paper{padding:2.2dvh 5vw 2.2dvh 6vw}
-    .text{font-size:var(--fs-body); line-height:1.95; letter-spacing:1px}
+    /* 底部 padding 给选项留位（三枚一排 ≈ 88px，含底部 1.4dvh 偏移） */
+    .paper{padding:2.2dvh 5vw calc(2.2dvh + 88px) 6vw}
+    .text{font-size:var(--fs-body); line-height:1.7; letter-spacing:1px}
     .scene{font-size:10px; letter-spacing:2px; left:2vw; top:2dvh}
     .sealmark{display:none}
     .hint{font-size:10px; bottom:.8dvh}
     .speaker{font-size:12.5px; letter-spacing:2px}
     .speaker .role{font-size:9.5px}
 
-    /* 立绘不再 display:none：改成中景，头露在纸本上沿之上，下身被纸本压住。
-       高度要够（56dvh）：选项那三块压在胸口，头必须留在它们上面，
-       所以不能靠"缩小人物"来避让，只能靠"人物够大、头够高"。 */
+    /* 立绘改中景：头露在纸本上沿之上，下身被纸本压住。
+       高度收到 .78×短边——选项已进纸本内部，不再需要靠大立绘给手指带让位。 */
     .portrait{
       left:50%; bottom:calc(var(--dock-h) - var(--port-sink));
       height:var(--port-h);
@@ -682,18 +710,16 @@
       font-family:var(--sans); font-size:11px; letter-spacing:1px; color:rgba(96,79,52,.72);
     }
 
-    /* 选项：整宽。原来「贴着纸本上沿」的经验值 bottom 没用 --k-hand，系数等于摆设。
-       现把 top 钉在手保护带下沿 --hand-line（= 视口 Y  portrait.top + k-hand×portH）。
-       .choices 是 .dock 的子节点，top 相对 dock 顶，故换算：
-         dock 顶视口 Y = 100vh - dock-h - 1.5vh
-         dock 相对 top = --hand-line - 100vh + dock-h + 1.5vh
-       +1px 保证按钮顶严格落在手指带下沿之外，不与 band.bottom 相等。 */
+    /* 选项：整宽、移入纸本内部下沿。.choices 是 .dock 子节点，bottom 相对 dock 内部
+       （paper inset:0 铺满 dock，故按钮落在纸本内）。--hand-line 公式保留在 :root
+       （探针/文档引用），本块不再用它钉 top。 */
     .choices{
       left:4vw; right:4vw;
-      top:calc(var(--hand-line) + 1px - 100vh + var(--dock-h) + 1.5vh);
-      bottom:auto; width:auto; gap:var(--choice-gap);
+      top:auto; bottom:1.4dvh; width:auto; gap:var(--choice-gap);
     }
-    /* 按钮压到 ~69px：顶缘钉在带下沿后必须够矮，整块才落在实图手部（约 67–77%Hp）之上。 */
+    /* 有选项时提示收起：按钮本身就落在提示原来的位置上 */
+    .dock:has(.choices:not(:empty)) .hint{display:none}
+    /* 按钮压到 ~69px：紧凑规格，三枚一排放进纸本下沿的预留区 */
     .ch-b{padding:4px 12px 5px; letter-spacing:1.5px; line-height:1.2}
     .ch-b small{font-size:11px; margin-top:2px}
     .ch:hover{transform:none}
@@ -725,7 +751,7 @@
     /* 展开态升为模态（docs/24 §2.3 豁免口径）：不占常驻带，轻触任意处收起 */
     #intelBox.open{position:fixed; inset:0; padding:12dvh 5vw; background:rgba(3,6,5,.66); z-index:85}
     #intelBox.open .intel{max-height:64dvh; overflow-y:auto}
-    .text{font-size:var(--fs-body); line-height:1.9; letter-spacing:.8px}
+    .text{font-size:var(--fs-body); line-height:1.7; letter-spacing:.8px}
   }
   /* 横屏 / 中屏复用同一分布函数：只覆盖系数，不新增布局分支（docs/24 §2.2） */
   @media(orientation:landscape){
@@ -834,8 +860,9 @@
   /* frameCount：无 rAF 主循环，按真实交互次数递增，作为"游戏在跑"的活证据（→P17） */
   var frameCount = 0;
 
-  /* 调试与测试钩子：scripts/playtest.js 用它跳过小游戏；也方便在控制台看状态 */
-  window.BB = { S:S, mgCalls:0, autopass:null };
+  /* 调试与测试钩子：scripts/playtest.js 用它跳过小游戏；也方便在控制台看状态。
+     rng：触发系统的随机源，默认 Math.random，可被外部注入替换（测试用）。 */
+  window.BB = { S:S, mgCalls:0, autopass:null, rng:Math.random };
 
   /* 准备度按十四日目标标定：七日切片走到一半上下，进度条才不会一开场就满 */
   var PREP_GOAL = 300;
@@ -1024,6 +1051,7 @@
   window.BB.play = play;
   window.BB.showShiliao = showShiliao;
   window.BB.runMinigame = runMinigame;  // 截图/联调：直接起小游戏验渲染与结算（函数声明已提升）
+  window.BB.maybeTriggerMg = maybeTriggerMg;  // 触发系统（任务 4）：注入 BB.rng 后可在控制台/测试里驱动
   /* 跳日测试钩子（截图/联调）：切到该日开场，不跳数值，便于验收 D8–14 场景与布局。
      函数声明在 IIFE 内，不能用 window["startDay"+n]，用显式表。 */
   var DAY_STARTS = {8:startDay8, 9:startDay9, 10:startDay10, 11:startDay11,
@@ -1090,6 +1118,7 @@
   function hideMgLayer(){ if(mgOverlay) mgOverlay.classList.remove("show"); }
 
   var MINIGAMES = {};
+  window.BB.minigames = MINIGAMES;  // 测试钩子：直接驱动各小游戏 render（如 chai-zi 壳测试）
 
   /* 线索字典：id → 展示用文本（第 6 日证据卡读它） */
   var CLUE_INFO = {
@@ -1097,7 +1126,14 @@
     "spy-waiting":          { text:"他引上期限早过，却仍滞留北平——在等话", tag:"内应" },
     "spy-suspicious":       { text:"青衣人有问题，但指不出哪里", tag:"软线索" },
     "storyteller-method":   { text:"瓦子说书人教的三个装病法子，你记住了", tag:"本事" },
-    "storyteller-method-weak": { text:"说书人的话，你只听懂了一半", tag:"本事" }
+    "storyteller-method-weak": { text:"说书人的话，你只听懂了一半", tag:"本事" },
+    /* 拆字产出的密信正文（docs/31 §8.2；不进 D6 证据卡，直接推动信任/布防选择） */
+    "chai-zhangxin":        { text:"密信正文：张信可托，其母在城", tag:"密信" },
+    "chai-shouming":        { text:"密信正文：按名收之，使自召不来", tag:"密信" },
+    "chai-gua":             { text:"密信正文：瓜熟之时，人在左右", tag:"密信" },
+    "chai-zhangxin-weak":   { text:"那张纸你看得似懂非懂，只记下一半", tag:"软线索" },
+    "chai-shouming-weak":   { text:"那句诗你没拆全，只猜出个大概", tag:"软线索" },
+    "chai-gua-weak":        { text:"最后一张纸没拆全，只记得「瓜熟」两个字", tag:"软线索" }
   };
 
   /* overrides：可选换文案/换内容（任务 2 复用）。结构由各游戏自定，常见：
@@ -1140,11 +1176,17 @@
   ];
 
   MINIGAMES["yan-yin"] = {
-    render: function(done){
+    /* 玩法指示（docs/29 §1，逐字） */
+    howto:"翻卡：点开卡片看细节，逐张核对身长、年貌、手、印、期限这五处。<br>" +
+      "记疑：在「记下矛盾」与「划掉」之间取舍，找出三处对不上的地方；记错或误划真线索各扣一次疏忽余量，扣满两次盘查失败。<br>" +
+      "收手：记满三处，点「收手结算」。<br>" +
+      "所得：拿到「假路引」线索——第 6 日指认内应时多一张硬证据；记到四处还能拿到「滞留待命」。",
+    render: function(done, ov){
+      ov = ov || {};
       var wrap = mEl();
       wrap.appendChild(mEl("mg-head",
-        "<h2>甲 ·《验引》｜巷口盘查</h2>" +
-        "<p>张玉把人堵在巷口。你借口盘查，翻他的路引。<b>五处可疑，找出三处即通过。</b>点开一张卡看细节，再决定记下还是划掉。</p>"));
+        "<h2>甲 ·《验引》｜巷口盘查</h2><p>" +
+        (ov.head || ("<b>玩法指示</b><br>" + MINIGAMES["yan-yin"].howto)) + "</p>"));
 
       var st = { found:0, wrong:0, chances:2, retried:false };
       var grid = mEl("mg-grid");
@@ -1275,15 +1317,20 @@
 
         var res;
         if(pass){
-          var lines = [];
-          lines.push("▲ 那半方印是浮在纸上的。真印吃进纸里，假印只在纸面。");
-          lines.push("【朱棣｜燕王】印是后补的。官库里那半方，对不上。");
-          if(found >= 4){
-            lines.push("▲ 引上写「限五月内回」。今日六月廿二。他早该走了。");
-            lines.push("【朱棣｜燕王】不走的探子，是在等话。");
+          var linesHtml;
+          if(ov.result){ linesHtml = ov.result; }
+          else {
+            var lines = [];
+            lines.push("▲ 那半方印是浮在纸上的。真印吃进纸里，假印只在纸面。");
+            lines.push("【朱棣｜燕王】印是后补的。官库里那半方，对不上。");
+            if(found >= 4){
+              lines.push("▲ 引上写「限五月内回」。今日六月廿二。他早该走了。");
+              lines.push("【朱棣｜燕王】不走的探子，是在等话。");
+            }
+            lines.push("▲ 你忽然明白：他不是来看你疯的。他是来等你「不疯」的。");
+            linesHtml = lines.join("<br>");
           }
-          lines.push("▲ 你忽然明白：他不是来看你疯的。他是来等你「不疯」的。");
-          box.appendChild(mEl("", "<p>" + lines.join("<br>") + "</p>"));
+          box.appendChild(mEl("", "<p>" + linesHtml + "</p>"));
           res = {
             pass:true,
             clues: found >= 4 ? ["spy-fake-yin","spy-waiting"] : ["spy-fake-yin"],
@@ -1291,7 +1338,7 @@
             prep: found >= 4 ? (st.retried ? 13 : 15) : (st.retried ? 8 : 10)
           };
           box.appendChild(mEl("mg-kv",
-            "<span>线索 <b>" + (found >= 4 ? "假路引 ＋ 滞留待命" : "假路引") + "</b></span>" +
+            "<span>线索 <b>" + (ov.clueText || (found >= 4 ? "假路引 ＋ 滞留待命" : "假路引")) + "</b></span>" +
             "<span>准备度 <b>+" + res.prep + "</b></span>" +
             "<span>暴露度 <b>+" + res.exp + "</b></span>" +
             "<span>第 6 日证据卡 <b>＋" + (found >= 4 ? 2 : 1) + "</b></span>"));
@@ -1340,11 +1387,17 @@
   ];
 
   MINIGAMES["ting-shu"] = {
-    render: function(done){
+    /* 玩法指示（docs/29 §2，逐字） */
+    howto:"往下听：点「继续」逐句听，共十句。<br>" +
+      "记句：听到不对劲的话，点句末圆点记下，再点一次取消。<br>" +
+      "回想：听完点「回想一下」；记对三句才算听懂，记错两句以上会涨暴露。<br>" +
+      "所得：拿到「说书人的法子」——往后几日同样的疯能少露破绽；听懂三句，第 8 日还有一种更稳的演法。",
+    render: function(done, ov){
+      ov = ov || {};
       var wrap = mEl();
       wrap.appendChild(mEl("mg-head",
-        "<h2>丁 ·《听书》｜瓦子勾栏</h2>" +
-        "<p>台上那人拍了一记醒木，说「今日不说五代，说个近事」。<b>听着不对劲的句子，点句末的圆点记下来。</b></p>"));
+        "<h2>丁 ·《听书》｜瓦子勾栏</h2><p>" +
+        (ov.head || ("<b>玩法指示</b><br>" + MINIGAMES["ting-shu"].howto)) + "</p>"));
 
       var st = { idx:0, marks:{}, retried:false };
       var box = mEl("mg-box");
@@ -1423,7 +1476,8 @@
           "<span>解锁 <b>" + (full ? "按说书人说的演" : part ? "弱化版" : "—") + "</b></span>"));
 
         if(full || part){
-          box2.appendChild(mEl("", "<p style='color:#3F6866'>※ 往后几日的表演选项新增「按说书人说的演」：同样的疯，露得少些。</p>"));
+          box2.appendChild(mEl("", "<p style='color:#3F6866'>※ " +
+            (ov.clueText || "往后几日的表演选项新增「按说书人说的演」：同样的疯，露得少些。") + "</p>"));
         }
 
         box2.appendChild(mEl("mg-shiliao",
@@ -1469,6 +1523,11 @@
     trap:"票面二十贯 ≠ 能换二十斗。先折成钱，再换成米。" };
 
   MINIGAMES["bian-chao"] = {
+    /* 玩法指示（docs/29 §6，逐字） */
+    howto:"翻钞：当铺柜上摊开四张宝钞，逐张看押印、字号、桑皮纸的帘纹与墨色。<br>" +
+      "辨伪：找出印色发浮、字号对不上的那一两张，点标记。<br>" +
+      "折价：照当日「钞—钱—米」三行时价算这块玉换几斗米，记住票面一贯不等于实值一贯。<br>" +
+      "所得：拿到「钞的字号出自布政司某吏之手」——顺着银钱流向找到替朝廷递话的人。",
     render: function(done, ov){
       ov = ov || {};
       var notes  = ov.notes || CHAO_NOTES;
@@ -1476,8 +1535,7 @@
       var picked = {};
       var wrap = mEl();
       wrap.appendChild(mEl("mg-head", ov.head ||
-        "<h2>丙 ·《辨钞》｜当铺柜台</h2>" +
-        "<p>掌柜把一块玉推回来，摊出四张宝钞。<b>点钞标出伪钞</b>（押印・字号・帘纹・墨色），再算这块玉能换几斗米。</p>"));
+        "<h2>丙 ·《辨钞》｜当铺柜台</h2><p><b>玩法指示</b><br>" + MINIGAMES["bian-chao"].howto + "</p>"));
 
       var stage = mEl("mg-notes");
       notes.forEach(function(n){
@@ -1548,6 +1606,9 @@
           "<span>折价 <b>" + (moneyRight ? "对" : "错") + "</b></span>" +
           "<span>准备度 <b>+" + res.prep + "</b></span>" +
           "<span>暴露度 <b>+" + res.exp + "</b></span>"));
+        if(ov.clueText && (both || fakeOnly)){
+          box.appendChild(mEl("", "<p style='color:#3F6866'>※ " + ov.clueText + "</p>"));
+        }
         box.appendChild(mEl("mg-shiliao",
           '<span class="mg-badge">史实</span>大明宝钞始造于洪武八年，禁金银交易；只发不收、无准备金，至建文年间已大幅贬值，民间折价行使。' +
           '<div class="src">——宝钞制度通行记载</div>' +
@@ -1578,6 +1639,11 @@
   var GENG_NAMES = ["一更","二更","三更","四更","五更"];
 
   MINIGAMES["xiao-geng"] = {
+    /* 玩法指示（docs/29 §7，逐字） */
+    howto:"听更：听梆子响几下，推出现在是几更几点。<br>" +
+      "看巷：在俯视小地图上认出自己的位置、更夫的位置和每条巷的巡夜时辰。<br>" +
+      "走停：选一条能避开的路线，逐段用「走／停／躲」控速度，别撞上巡夜。<br>" +
+      "所得：拿到「昨夜三更某宅后门有人出入」——这条硬线索直接进第 6 日证据卡，指认内应不用猜。",
     render: function(done, ov){
       ov = ov || {};
       var lane = ov.lane || GENG_LANES[0];
@@ -1589,9 +1655,7 @@
 
       var wrap = mEl();
       wrap.appendChild(mEl("mg-head", ov.head ||
-        "<h2>戊 ·《校更》｜宵禁穿巷</h2>" +
-        "<p>梆子一响就是一鼓。图中<span style='color:#A9D98B'>绿点是你</span>，<span style='color:#9E3F35'>红点是巡夜</span>——每走一鼓，红点按路线挪一格。" +
-        "用<b>走 / 停 / 躲</b>穿到右上角那处后门，别撞上巡夜。</p>"));
+        "<h2>戊 ·《校更》｜宵禁穿巷</h2><p><b>玩法指示</b><br>" + MINIGAMES["xiao-geng"].howto + "</p>"));
 
       var drum = mEl("mg-drum");
       var gridWrap = mEl("mg-map-wrap");
@@ -1687,6 +1751,9 @@
           "<span>用鼓 <b>" + st.beat + " / " + maxBeats + "</b></span>" +
           "<span>准备度 <b>+" + res.prep + "</b></span>" +
           "<span>暴露度 <b>+" + res.exp + "</b></span>"));
+        if(ok && ov.clueText){
+          box.appendChild(mEl("", "<p style='color:#3F6866'>※ " + ov.clueText + "</p>"));
+        }
         box.appendChild(mEl("mg-shiliao",
           '<span class="mg-badge">史实</span>明代城市行宵禁，设更夫、钟鼓楼报时，北平有鼓楼。' +
           '<div class="src">——明代城市制度通行记载</div>' +
@@ -1701,6 +1768,275 @@
       return wrap;
     }
   };
+
+  /* ---------- 己 ·《拆字》｜密信拆字（docs/31 §8 / docs/09 §己） ----------
+     机制壳四步：拆信（展示密文）→ 取字（藏头/离合/反切点选正确字序）→ 填格（四字填齐）→ 结算。
+     D8/D11/D13 复用换文案（docs/31 §8.2，经 maybeTriggerMg 注入 ov.scene/ov.head/ov.result/ov.clueText）。
+     结算（docs/09 §5.2）：跳过 exp+8 无线索；玩砸（取错≥2 字）exp+12 拿软线索；玩通拿硬线索。
+     同一封密信不重玩：门禁读 S.clues 里该次正文 id（见 maybeTriggerMg）。 */
+  var CHAI_SCENES = {
+    d8: {
+      bodyId:"chai-zhangxin", weakId:"chai-zhangxin-weak",
+      body:"张信可托，其母在城",
+      rule:"藏头 · 取每句第一字",
+      poem:["张弓昨夜射檐瓦，","信步谁来叩角门。","可疑之人车帏里，","托身有母在城中。"],
+      slots:[
+        { hint:"第一句藏什么字？", opts:["帐","张","涨","账"], ans:1 },
+        { hint:"第二句藏什么字？", opts:["信","言","仕","仁"], ans:0 },
+        { hint:"第三句藏什么字？", opts:["河","何","可","柯"], ans:2 },
+        { hint:"第四句藏什么字？", opts:["拖","施","扛","托"], ans:3 }
+      ],
+      head:"拆信：和尚递来一张纸，说看不懂就当没收到。<br>取字：四句七言，按藏头取每句第一字。<br>填格：把解出的四字填进格子。<br>所得：拿到『张信可托，其母在城』——今夜那辆妇人车，可以信。",
+      result:"四字归位，纸上那句话开了：「张信可托，其母在城」。今夜那辆妇人车，可以信。",
+      clueText:"张信可托，其母在城——今夜那辆妇人车，可以信"
+    },
+    d11: {
+      bodyId:"chai-shouming", weakId:"chai-shouming-weak",
+      body:"按名收之，使自召不来",
+      rule:"离合 · 取每字半边，合成一字",
+      poem:["诏纸三更渡卢沟，","名姓一一行上头。","收绳且从门内起，","之字回车使自谋。"],
+      slots:[
+        { hint:"扌 ＋ 安，合为一字", opts:["折","按","插","携"], ans:1 },
+        { hint:"夕 ＋ 口，合为一字", opts:["名","岁","多","够"], ans:0 },
+        { hint:"丩 ＋ 攵，合为一字", opts:["收","改","效","救"], ans:0 },
+        { hint:"「乏」去其撇，是何字？", opts:["之","乏","三","芝"], ans:0 }
+      ],
+      head:"拆信：名单还没到，和尚先递来一句诗。<br>取字：按离合拆字，取每字半边。<br>填格：四字填齐，正文自开。<br>所得：拿到『按名收之，使自召不来』——照名单捆人，反让来使自己去请昺、贵。",
+      result:"四字填齐，正文自开：「按名收之，使自召不来」。照名单捆人，反让来使自己去请昺、贵。",
+      clueText:"按名收之，使自召不来——照名单捆人，反让来使自己去请昺、贵"
+    },
+    d13: {
+      bodyId:"chai-gua", weakId:"chai-gua-weak",
+      body:"瓜熟之时，人在左右",
+      rule:"反切 · 上字取声母，下字取韵母",
+      poem:["羽檄昨夜绕城飞，","檐上三箭尾未衰。","切韵老人传口诀，","瓜熟蒂落自有期。"],
+      slots:[
+        { hint:"古华切 —— 何字？", opts:["瓜","孤","呱","挂"], ans:0 },
+        { hint:"殊六切 —— 何字？", opts:["书","淑","蜀","熟"], ans:3 },
+        { hint:"止而切 —— 何字？", opts:["志","之","止","芝"], ans:1 },
+        { hint:"市之切 —— 何字？", opts:["诗","持","时","侍"], ans:2 }
+      ],
+      head:"拆信：箭钉在檐上，和尚递来最后一张纸。<br>取字：按反切取上字声母、下字韵母。<br>填格：四字填齐，正文自开。<br>所得：拿到『瓜熟之时，人在左右』——明日那一只瓜，切八块。",
+      result:"四字填齐，正文自开：「瓜熟之时，人在左右」。明日那一只瓜，切八块。",
+      clueText:"瓜熟之时，人在左右——明日那一只瓜，切八块"
+    }
+  };
+
+  MINIGAMES["chai-zi"] = {
+    /* 玩法指示（docs/29 §8，逐字） */
+    howto:"拆信：和尚递来一张纸，说看不懂就当没收到。<br>" +
+      "取字：读四句七言，按藏头、离合或反切把真话取出来。<br>" +
+      "填格：把解出的四字填进格子，填对正文自开。<br>" +
+      "所得：拿到密信正文——张信可托、按名收人、瓜熟时动手，直接定你信谁、在哪布兵。",
+    render: function(done, ov){
+      ov = ov || {};
+      var scene = ov.scene || CHAI_SCENES.d8;
+      var st = { slot:0, wrong:0 };
+      var wrap = mEl();
+      wrap.appendChild(mEl("mg-head", ov.head
+        ? "<h2>己 ·《拆字》｜密信拆字</h2><p>" + ov.head + "</p>"
+        : "<h2>己 ·《拆字》｜密信拆字</h2><p><b>玩法指示</b><br>" + MINIGAMES["chai-zi"].howto + "</p>"));
+
+      var poemEl = mEl("mg-poem");
+      poemEl.innerHTML = scene.poem.map(function(l){ return "<div>" + l + "</div>"; }).join("") +
+        '<div class="mg-chai-rule">' + scene.rule + "</div>";
+      wrap.appendChild(poemEl);
+
+      var grid = mEl("mg-chai-grid");
+      scene.slots.forEach(function(){ grid.appendChild(mEl("mg-chai-cell", "＿")); });
+      wrap.appendChild(grid);
+
+      var quizEl = mEl("mg-quiz");
+      var statusEl = mEl("mg-status");
+      var resultEl = mEl("");
+
+      statusEl.appendChild(mBtn("开始取字 ▸", "primary", start));
+      statusEl.appendChild(mBtn("跳过 · 当没收到", "ghost", function(){
+        done({ pass:false, clues:[], exp:8, prep:0 });   /* 跳过：exp+8 无线索 */
+      }));
+      wrap.appendChild(quizEl);
+      wrap.appendChild(statusEl);
+      wrap.appendChild(resultEl);
+
+      function start(){
+        statusEl.innerHTML = "";
+        showSlot();
+      }
+
+      function showSlot(){
+        quizEl.innerHTML = "";
+        var s = scene.slots[st.slot];
+        quizEl.appendChild(mEl("mg-hint", "取字 " + (st.slot + 1) + "／4：" + s.hint + "（取错两次玩砸）"));
+        var row = mEl("mg-btnrow");
+        s.opts.forEach(function(ch, i){
+          var b = mBtn(ch, "", function(){
+            if(i === s.ans){
+              grid.children[st.slot].textContent = ch;      /* 填格：四字逐格填入 */
+              grid.children[st.slot].className = "mg-chai-cell on";
+              st.slot++;
+              if(st.slot >= scene.slots.length) settle();
+              else showSlot();
+            } else {
+              st.wrong++;
+              b.disabled = true;
+              b.className = "mg-btn off";
+              quizEl.querySelector(".mg-hint").innerHTML =
+                "不对，再想。——已取错 " + st.wrong + " 次" + (st.wrong >= 2 ? "（这封要砸了）" : "");
+            }
+          });
+          row.appendChild(b);
+        });
+        quizEl.appendChild(row);
+      }
+
+      function settle(){
+        statusEl.innerHTML = ""; quizEl.innerHTML = "";
+        var good = st.wrong <= 1;
+        var res = good
+          ? { pass:true, clues:[scene.bodyId], exp:0, prep:12, chaiPass:true }
+          : { pass:false, clues:[scene.weakId], exp:12, prep:4 };
+        var box = mEl("mg-result" + (good ? "" : " fail"));
+        box.appendChild(mEl("", "<h3>" + (good ? "正文自开" : "看得似懂非懂") + "</h3>"));
+        var narrative = good
+          ? (ov.result || ("四字归位，纸上那句话开了：「" + scene.body + "」。"))
+          : "四个字里取错了 " + st.wrong + " 个。纸上那句话只开了一半——你把看懂的那半句记下了，剩下的不敢赌。";
+        box.appendChild(mEl("", "<p>" + narrative + "</p>"));
+        box.appendChild(mEl("mg-kv",
+          "<span>线索 <b>" + (good ? (ov.clueText || scene.body) : "软（似懂非懂）") + "</b></span>" +
+          "<span>取字 <b>" + (4 - st.wrong) + " / 4</b></span>" +
+          "<span>准备度 <b>+" + res.prep + "</b></span>" +
+          "<span>暴露度 <b>+" + res.exp + "</b></span>"));
+        box.appendChild(mEl("mg-shiliao",
+          '<span class="mg-badge">史实</span>反切用两个字拼出第三个字的读音：上字取声母，下字取韵母。《广韵》「瓜」古华切、「熟」殊六切、「之」止而切、「时」市之切。' +
+          '<div class="src">——《广韵》反切体例</div>' +
+          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>四句七言密诗与藏头、离合诸法为设计演绎；僧人拆字占事为后世小说家言。</div>'));
+        var row = mEl("mg-btnrow");
+        row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
+        box.appendChild(row);
+        resultEl.appendChild(box);
+      }
+
+      return wrap;
+    }
+  };
+
+  /* ==================== 触发系统（docs/31 §1.2，任务 4） ====================
+     模型：触发 = 日范围命中 ∧ 门禁(S 真实字段) ∧ 随机(p0 + Σ修正 >= U[0,1])。
+     池结构（每日上限 1 主触发 + 1 复用）：
+       · 日间池（街市 / 指认前节点）：验引复用 D4/D6/D7、辨钞 D4–D7，至多中 1；
+       · 夜间池（入夜节点）：听书复用 D4/D5/D7、校更 D1–D7，至多中 1，
+         且当日已触发其他小游戏则校更强制 0（独占夜间时段）；
+       · 拆字 D8/D11/D13：姚广孝递纸节点，独立掷骰。
+     D2/D3 首玩为固定调用，不入随机池（D1–D3 未挂任何日间钩子）。
+     随机源：window.BB.rng 默认 Math.random，可被外部注入替换（测试用）。
+     无头 Node 桩（scripts/ 下的纯桩测试）未注入 rng 时不掷骰——随机触发会卡住
+     纯桩主流程；浏览器与注入 rng 的测试不受影响。 */
+  var chaiPrevPass = false;   /* 前一次拆字是否全通（拆字 +0.10 修正读它） */
+
+  /* 复用换文案（docs/31 §3 四场景）：同一机制壳，换盘查对象/暗语内容/产出线索文案 */
+  var MG_REUSE = {
+    "yan-yin:4": {
+      head:"复核：城隍庙人多眼杂，你把早晨那张引又翻了出来，就着光再看一遍。<br>记疑：引上写「税课司」，鞋底却沾着布政司后巷的白灰——记下这处。<br>收手：记满三处，点「收手结算」。<br>所得：拿到「庙前扎营的是布政司的人」——今夜线报里多一条对方来路。",
+      result:"你借着凑近看筐，把他腰间那张引看了个正着——引上写「税课司」，鞋底却沾着布政司后巷的白灰。<br>【朱棣｜燕王】庙前扎营的是布政司的人。今夜线报里，多一条对方来路。",
+      clueText:"庙前扎营的是布政司的人——今夜线报里多一条对方来路"
+    },
+    "yan-yin:6": {
+      head:"复核：把第 2 日那张引摊在灯下，再验一遍半印与期限。<br>对影：印色浮在纸面、限期早过一月——两处都指向「等话的人」。<br>收手：确认两处旧矛盾，点「收手结算」。<br>所得：证据卡上多一行「布政司差遣、滞留待命」，指认时不用赌。",
+      result:"你把那张旧引摊在灯下，又验了一遍：印色浮在纸面，限期早过一月——两处都指向「等话的人」。<br>【朱棣｜燕王】布政司差遣、滞留待命。指认的时候，不用赌。",
+      clueText:"布政司差遣、滞留待命——指认时不用赌"
+    },
+    "ting-shu:5": {
+      head:"瓦子还没散场。说书人还在讲那段书——你再听一遍，这回专挑教你演的句子记。<br>记句：听到「病要病得像——先得把自个儿信了」，点句末圆点记下。<br>回想：听完点「回想一下」，记对三句才算听懂。<br>所得：拿到「按说书人说的演」——明日围炉，同样的疯能少露破绽。",
+      clueText:"按说书人说的演——明日围炉，同样的疯能少露破绽"
+    },
+    "ting-shu:7": {
+      head:"你靠回瓦子角落。同一段书又开讲了，这一次你听的是第三层意思——哪些话在教你怎么熬过去。<br>记句：听到「话过三张嘴，就不是原话了」，点句末圆点记下。<br>回想：听完点「回想一下」，记对三句才算听懂。<br>所得：拿到「别信第二手的话」——第 8 日有人来传话时，你知道该先信谁。",
+      clueText:"别信第二手的话——第 8 日有人来传话时，你知道该先信谁"
+    }
+  };
+
+  /* 触发命中的统一回调：写 S.clues / exp / prep / storyteller，再接回当日主流程 */
+  function mgResultCb(r, next){
+    (r.clues || []).forEach(function(c){ S.clues[c] = true; });
+    S.exp += (r.exp || 0); S.prep += (r.prep || 0);
+    if(typeof r.storyteller === "number") S.storyteller = Math.max(S.storyteller, r.storyteller);
+    if(r.chaiPass) chaiPrevPass = true;
+    renderBars();
+    if(typeof next === "function") next();
+  }
+
+  /* 掷骰：注入的 rng 优先；无头 Node 桩未注入时返回 null（不掷）；浏览器走 Math.random */
+  function mgRoll(){
+    var injected = window.BB && window.BB.rng;
+    if(typeof injected === "function" && injected !== Math.random) return injected();
+    if(typeof process !== "undefined" && process.versions && process.versions.node) return null;
+    return Math.random();
+  }
+
+  /* 按池序掷骰，首个命中者触发 runMinigame（复用带 overrides）；命中即记 mgTriggered/mgRolls */
+  function rollCandidate(day, pool, hook){
+    for(var i = 0; i < pool.length; i++){
+      var c = pool[i];
+      var u = mgRoll();
+      if(u === null) return null;                       /* 无头桩：不掷骰 */
+      u = Math.max(0, Math.min(1, u));
+      S.mgRolls.push({ day:day, id:c.id, u:Math.round(u * 1000) / 1000, p:Math.round(c.p * 1000) / 1000 });
+      if(u <= c.p){
+        S.mgTriggered = { day:day, id:c.id, rolls:S.mgRolls.filter(function(x){ return x.day === day; }) };
+        runMinigame(c.id, function(r){ mgResultCb(r, hook.after); }, c.ov);
+        return c.id;
+      }
+    }
+    return null;
+  }
+
+  /* 触发入口。hook：{ kind:"street"|"night"|"yaoguangxiao", streetMarket, yanYinTarget,
+     yanYinNewTarget, after }——after 是本节点原本要走的下一个函数，命中后由回调接回。 */
+  function maybeTriggerMg(day, hook){
+    hook = hook || {};
+    if(day < 4 || day > 14) return null;                /* D2/D3 首玩固定调用，不随机替换 */
+    if(hook.kind === "yaoguangxiao"){                   /* 拆字：姚广孝递纸 D8/D11/D13 */
+      var scene = CHAI_SCENES["d" + day];
+      if(!scene || S.clues[scene.bodyId]) return null;  /* 同一封密信不重玩 */
+      S.mgTriggerDay = day;
+      var pCZ = 0.40 + (chaiPrevPass ? 0.10 : 0) - (S.exp >= 60 ? 0.10 : 0);
+      return rollCandidate(day, [{ id:"chai-zi", p:Math.max(0.05, pCZ),
+        ov:{ head:scene.head, result:scene.result, clueText:scene.clueText, scene:scene } }], hook);
+    }
+    if(hook.kind === "night"){                          /* 夜间池：听书复用 → 校更 */
+      if(S.mgTriggered && S.mgTriggered.day === day) return null;   /* 校更独占夜间时段 */
+      var pool = [];
+      if((day === 4 || day === 5 || day === 7) && S.storyteller < 2){
+        pool.push({ id:"ting-shu",
+          p:0.25 + (S.exp >= 40 ? 0.15 : 0) + (S.storyteller >= 1 ? -0.10 : 0) + (day === 7 ? 0.10 : 0),
+          ov:MG_REUSE["ting-shu:" + day] || null });
+      }
+      var pXG = null;                                   /* 校更（docs/31 §2.2 逐日数值） */
+      if(day <= 5) pXG = 0.05;
+      else if(day === 6){
+        if(S.clues["spy-fake-yin"] && S.exp >= 20) pXG = 0.40 + (S.clues["spy-suspicious"] ? 0.10 : 0);
+      }
+      else if(day === 7) pXG = 0.10;
+      if(pXG !== null) pool.push({ id:"xiao-geng", p:pXG, ov:null });
+      return rollCandidate(day, pool, hook);
+    }
+    /* 日间池（街市 / 指认前）：验引复用 → 辨钞 */
+    if(S.mgTriggerDay === day) return null;             /* 本日已掷过骰 */
+    S.mgTriggerDay = day;
+    var pool2 = [];
+    if((day === 4 || day === 6 || day === 7) && hook.yanYinTarget &&
+       (!S.clues["spy-fake-yin"] || hook.yanYinNewTarget)){
+      pool2.push({ id:"yan-yin",
+        p:0.30 + (S.clues["spy-suspicious"] ? 0.25 : 0) + (S.exp >= 60 ? 0.10 : 0) + (day === 6 ? 0.20 : 0),
+        ov:MG_REUSE["yan-yin:" + day] || null });
+    }
+    if(day >= 4 && day <= 7 && hook.streetMarket){      /* 辨钞：街市节点（当铺节点概率更高） */
+      pool2.push({ id:"bian-chao",
+        p:(S.node === "pawn" ? 0.55 : 0.15) + (S.clues["spy-fake-yin"] ? 0.10 : 0) + (S.prep < 60 ? 0.10 : 0),
+        ov:null });
+    }
+    return rollCandidate(day, pool2, hook);
+  }
 
   /* ---- 第 1 日 ---- */
   function startDay1(){
@@ -2175,6 +2511,13 @@
 
   function day4Market(){
     setScene("北平 · 城隍庙市");
+    /* 触发系统（任务 4）：城隍庙市 = 街市节点，有生人（量地书办）可盘查 */
+    if(maybeTriggerMg(4, { kind:"street", streetMarket:true, yanYinTarget:true, yanYinNewTarget:true,
+                           after:day4Scene })) return;
+    day4Scene();
+  }
+
+  function day4Scene(){
     play([
       { who:"旁白", text:"城隍庙前摆着几十个摊子。香烛、粗布、腌菜，还有卖草鞋的。", kind:"narr" },
       { who:"朱棣", role:"燕王", text:"（踢翻一个空筐，坐在地上大笑）好！好箩筐！" },
@@ -2195,6 +2538,12 @@
 
   function day4Night(){
     setScene("燕王府 · 后堂");
+    /* 触发系统：入夜节点（校更独立掷骰，听书复用门禁在夜间池） */
+    if(maybeTriggerMg(4, { kind:"night", after:day4Talk })) return;
+    day4Talk();
+  }
+
+  function day4Talk(){
     play([
       { who:"姚广孝", role:"燕王府僧人", text:"殿下，明日张昺、谢贵要亲自来探病。" },
       { who:"朱棣", role:"燕王", text:"探病，还是看人？" },
@@ -2291,6 +2640,11 @@
 
   function day5Night(){
     setScene("燕王府 · 门廊");
+    if(maybeTriggerMg(5, { kind:"night", after:day5Talk })) return;
+    day5Talk();
+  }
+
+  function day5Talk(){
     play([
       { who:"旁白", text:"人走了。葛诚最后一个出门，在门槛上停了一停。", kind:"narr" },
       { who:"葛诚", role:"燕王府长史", text:"（回头，笑了一下）殿下好生养病。" },
@@ -2325,6 +2679,13 @@
   }
 
   function chooseDay6(){
+    /* 触发系统：指认前 = 复核青衣人路引的节点（docs/31 §3.2，验引复用 D6 +0.20） */
+    if(maybeTriggerMg(6, { kind:"street", yanYinTarget:true, yanYinNewTarget:true,
+                           after:chooseDay6Scene })) return;
+    chooseDay6Scene();
+  }
+
+  function chooseDay6Scene(){
     /* 第 2 日《验引》查到的线索，在这里才真正用上 */
     var ev = [];
     if(S.clues["spy-fake-yin"]) ev.push("那青衣人的路引是假的——印是后补的。布政司在街上放了人。");
@@ -2463,6 +2824,11 @@
 
   function day7Night(){
     setScene("燕王府 · 后苑");
+    if(maybeTriggerMg(7, { kind:"night", after:day7Talk })) return;
+    day7Talk();
+  }
+
+  function day7Talk(){
     play([
       { who:"旁白", text:"后苑的鹅又叫起来了。铁砧的声音，一下，一下，藏在翅膀底下。", kind:"narr" },
       { who:"姚广孝", role:"燕王府僧人", text:"殿下，七日了。" },
@@ -2578,6 +2944,12 @@
 
   function day8End(){
     setScene("第 8 日结束");
+    /* 触发系统：姚广孝递纸节点（docs/31 §8.2 D8 拆字 · 张信可托） */
+    if(maybeTriggerMg(8, { kind:"yaoguangxiao", after:day8Monk })) return;
+    day8Monk();
+  }
+
+  function day8Monk(){
     play([
       { who:"旁白", text:"张信走后，姚广孝从屏风后面出来，说了一句。", kind:"narr" },
       { who:"姚广孝", role:"燕王府僧人", text:"殿下，从今夜起，可以谋了。" }
@@ -2682,13 +3054,19 @@
       { who:"姚广孝", role:"燕王府僧人", text:"那位是侄子。臣说的是——写这名单的人，也不过是奉命。", kind:"narr" }
     ], function(){
       showShiliao("秋七月，诏至，逮燕府官属。道衍曰：可悉依所坐名收之。", "《明通鉴》卷十六", "史实");
-      setLine("旁白", "", "名单上有朱能。捆到他的时候，他会把绳子递过来。你怎么收？", "narr");
-      choose([
-        { label:"全按名单捆，一个不漏", sub:"道衍计，最像服软｜准备 +22，暴露 −10，面具 +12", onPick:function(){ day11Pick(0); } },
-        { label:"捆名单上的，藏起三个心腹", sub:"留后手，但人数对不上｜准备 +14，暴露 +8，面具 −6", onPick:function(){ day11Pick(1); } },
-        { label:"只捆两个，其余说「已逃」", sub:"拖时间，使者会起疑｜准备 +6，暴露 +16，面具 −18", onPick:function(){ day11Pick(2); } }
-      ]);
+      /* 触发系统：名单前 = 姚广孝递纸节点（docs/31 §8.2 D11 拆字 · 按名收之） */
+      if(maybeTriggerMg(11, { kind:"yaoguangxiao", after:day11Choose })) return;
+      day11Choose();
     });
+  }
+
+  function day11Choose(){
+    setLine("旁白", "", "名单上有朱能。捆到他的时候，他会把绳子递过来。你怎么收？", "narr");
+    choose([
+      { label:"全按名单捆，一个不漏", sub:"道衍计，最像服软｜准备 +22，暴露 −10，面具 +12", onPick:function(){ day11Pick(0); } },
+      { label:"捆名单上的，藏起三个心腹", sub:"留后手，但人数对不上｜准备 +14，暴露 +8，面具 −6", onPick:function(){ day11Pick(1); } },
+      { label:"只捆两个，其余说「已逃」", sub:"拖时间，使者会起疑｜准备 +6，暴露 +16，面具 −18", onPick:function(){ day11Pick(2); } }
+    ]);
   }
 
   function day11Pick(k){
@@ -2758,9 +3136,15 @@
       { who:"朱棣", role:"燕王", text:"切八块。八个人进门，就切八块。" }
     ], function(){
       if(S.arrow){
-        play([{ who:"旁白", text:"第 10 日少进的那批人，此刻就站在廊下。他们替你挡了这支箭——第 14 日的伏兵，少了一名。", kind:"narr" }], day13SetupAmbush);
-      } else { day13SetupAmbush(); }
+        play([{ who:"旁白", text:"第 10 日少进的那批人，此刻就站在廊下。他们替你挡了这支箭——第 14 日的伏兵，少了一名。", kind:"narr" }], day13Paper);
+      } else { day13Paper(); }
     });
+  }
+
+  /* 触发系统：围府前夜 = 姚广孝递纸节点（docs/31 §8.2 D13 拆字 · 瓜熟之时） */
+  function day13Paper(){
+    if(maybeTriggerMg(13, { kind:"yaoguangxiao", after:day13SetupAmbush })) return;
+    day13SetupAmbush();
   }
 
   function day13SetupAmbush(){
@@ -2991,6 +3375,8 @@
           clues: Object.keys(S.clues || {}).length,
           storyteller: S.storyteller,
           mgCalls: (window.BB && window.BB.mgCalls) || 0,
+          mgTriggered: S.mgTriggered,          /* 触发系统（任务 4）：{day,id,rolls} 真实值 */
+          mgRolls: S.mgRolls,                  /* 掷骰历史，供复现/调试 */
           scene: el.sceneTag.textContent || ""
         },
         layout: {
