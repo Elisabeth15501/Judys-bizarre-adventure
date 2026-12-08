@@ -925,10 +925,15 @@
   window.BB.setScene = setScene;
 
   function renderBars(){
-    el.expVal.textContent = Math.max(0, Math.round(S.exp));
-    el.prepVal.textContent = Math.max(0, Math.round(S.prep));
-    el.expFill.style.width = Math.min(100, Math.max(0, S.exp)) + "%";
-    el.prepFill.style.width = Math.min(100, Math.max(0, S.prep / PREP_GOAL * 100)) + "%";
+    /* 暴露度/准备度下限 0 必须回写状态，不能只在显示层 clamp。
+       否则减到负数会留下暗账：显示是 0、真实是 -4，下一次「+5」只涨到 1，
+       玩家看到的就是「剧情说涨暴露度、数字却几乎不动」。 */
+    if(S.exp < 0) S.exp = 0;
+    if(S.prep < 0) S.prep = 0;
+    el.expVal.textContent = Math.round(S.exp);
+    el.prepVal.textContent = Math.round(S.prep);
+    el.expFill.style.width = Math.min(100, S.exp) + "%";
+    el.prepFill.style.width = Math.min(100, S.prep / PREP_GOAL * 100) + "%";
   }
 
   /* 键盘提示与触屏提示分开写：手机上没有空格键，写"空格继续"等于骂人 */
