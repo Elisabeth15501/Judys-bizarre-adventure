@@ -214,7 +214,7 @@ const sheet = ov ? byClass(ov, "mg-sheet") : null;
 check("覆盖层有卡片容器", !!(sheet && byClass(sheet, "mg-cards")));
 
 const cards = sheet ? allByClass(sheet, "mg-card") : [];
-check("验引渲染出 5 张核查卡", cards.length === 5, "实际 " + cards.length);
+check("验引渲染出 6 张核查卡（4 真矛盾 + 2 诱饵）", cards.length === 6, "实际 " + cards.length);
 
 // 点 4 张真矛盾（0 身长 / 2 手 / 3 印 / 4 期限），干扰项 1（年貌）不点
 [0, 2, 3, 4].forEach(i => {

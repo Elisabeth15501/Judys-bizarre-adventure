@@ -1133,7 +1133,8 @@
     "chai-gua":             { text:"密信正文：瓜熟之时，人在左右", tag:"密信" },
     "chai-zhangxin-weak":   { text:"那张纸你看得似懂非懂，只记下一半", tag:"软线索" },
     "chai-shouming-weak":   { text:"那句诗你没拆全，只猜出个大概", tag:"软线索" },
-    "chai-gua-weak":        { text:"最后一张纸没拆全，只记得「瓜熟」两个字", tag:"软线索" }
+    "chai-gua-weak":        { text:"最后一张纸没拆全，只记得「瓜熟」两个字", tag:"软线索" },
+    "cao-error":            { text:"奏稿有三处被改写——护卫改护军、八百改八十、七月改十月", tag:"演绎" }
   };
 
   /* overrides：可选换文案/换内容（任务 2 复用）。结构由各游戏自定，常见：
@@ -1172,13 +1173,15 @@
     { id:"seal", label:"印", detail:"半方印。印色浮在纸面上，边缘字口发糊。",
       conflict:true, why:"路引是半印勘合，官库存另一半，归程要缴销比对。真印吃进纸里，假印只在纸面——这方印是后补的。" },
     { id:"date", label:"期限", detail:"引上写「限五月内回」。",
-      conflict:true, why:"今日是建文元年六月廿二。这张引过期一个月了——他早该走了，却没走。" }
+      conflict:true, why:"今日是建文元年六月廿二。这张引过期一个月了——他早该走了，却没走。" },
+    { id:"baggage", label:"行李", detail:"包袱沉甸甸压得肩头下坠，看着不像只装了十匹绢。",
+      conflict:false, why:"绢是软货，压实了看不出体积。这条对不上，但你没法证明——记上去只会占自己的疏忽余量。" }
   ];
 
   MINIGAMES["yan-yin"] = {
     /* 玩法指示（docs/29 §1，逐字） */
     howto:"翻卡：点开卡片看细节，逐张核对身长、年貌、手、印、期限这五处。<br>" +
-      "记疑：在「记下矛盾」与「划掉」之间取舍，找出三处对不上的地方；记错或误划真线索各扣一次疏忽余量，扣满两次盘查失败。<br>" +
+      "记疑：在「记下矛盾」与「划掉」之间取舍，找出三处对不上的地方；记错或误划真线索各扣一次疏忽余量，扣满两次盘查失败。记错一处，结算降一档。<br>" +
       "收手：记满三处，点「收手结算」。<br>" +
       "所得：拿到「假路引」线索——第 6 日指认内应时多一张硬证据；记到四处还能拿到「滞留待命」。",
     render: function(done, ov){
@@ -1317,13 +1320,15 @@
 
         var res;
         if(pass){
+          /* 平衡修复（方案 1+2）：记错一处则从「两卡 +15」降到「一卡 +10」 */
+          var eff = (found >= 4 && st.wrong === 0) ? 4 : 3;
           var linesHtml;
           if(ov.result){ linesHtml = ov.result; }
           else {
             var lines = [];
             lines.push("▲ 那半方印是浮在纸上的。真印吃进纸里，假印只在纸面。");
             lines.push("【朱棣｜燕王】印是后补的。官库里那半方，对不上。");
-            if(found >= 4){
+            if(eff === 4){
               lines.push("▲ 引上写「限五月内回」。今日六月廿二。他早该走了。");
               lines.push("【朱棣｜燕王】不走的探子，是在等话。");
             }
@@ -1333,15 +1338,15 @@
           box.appendChild(mEl("", "<p>" + linesHtml + "</p>"));
           res = {
             pass:true,
-            clues: found >= 4 ? ["spy-fake-yin","spy-waiting"] : ["spy-fake-yin"],
+            clues: eff === 4 ? ["spy-fake-yin","spy-waiting"] : ["spy-fake-yin"],
             exp: st.retried ? 5 : 0,
-            prep: found >= 4 ? (st.retried ? 13 : 15) : (st.retried ? 8 : 10)
+            prep: eff === 4 ? (st.retried ? 13 : 15) : (st.retried ? 8 : 10)
           };
           box.appendChild(mEl("mg-kv",
-            "<span>线索 <b>" + (ov.clueText || (found >= 4 ? "假路引 ＋ 滞留待命" : "假路引")) + "</b></span>" +
+            "<span>线索 <b>" + (ov.clueText || (eff === 4 ? "假路引 ＋ 滞留待命" : "假路引")) + "</b></span>" +
             "<span>准备度 <b>+" + res.prep + "</b></span>" +
             "<span>暴露度 <b>+" + res.exp + "</b></span>" +
-            "<span>第 6 日证据卡 <b>＋" + (found >= 4 ? 2 : 1) + "</b></span>"));
+            "<span>第 6 日证据卡 <b>＋" + (eff === 4 ? 2 : 1) + "</b></span>"));
         } else {
           box.appendChild(mEl("", "<p>你只知道这人不对，却指不出哪里不对。<br>没有凭据的怀疑，在自己人面前说不出口。</p>"));
           res = { pass:false, clues:["spy-suspicious"], exp:12, prep:3 };
@@ -1476,8 +1481,8 @@
           "<span>解锁 <b>" + (full ? "按说书人说的演" : part ? "弱化版" : "—") + "</b></span>"));
 
         if(full || part){
-          box2.appendChild(mEl("", "<p style='color:#3F6866'>※ " +
-            (ov.clueText || "往后几日的表演选项新增「按说书人说的演」：同样的疯，露得少些。") + "</p>"));
+          box2.appendChild(mEl("", "<p style='color:#3F6866'>" +
+            (ov.clueText || "※ 往后几日的表演选项新增「按说书人说的演」：同样的疯，露得少些。") + "</p>"));
         }
 
         box2.appendChild(mEl("mg-shiliao",
@@ -1920,6 +1925,309 @@
     }
   };
 
+  /* ---------- 乙 ·《窃草》｜文书校对（D9，docs/32 §2 P1，复用验引卡片壳） ----------
+     李友直献来的奏稿誊本 vs 原稿比对，找出 3 处要命错字（docs/16 D9）：
+     护卫→护军 / 八百→八十 / 七月→十月，另配 2 张诱饵卡（笔误、无法证明）。
+     交互与判定完全对齐验引壳：疏忽余量 2 次、found>=3 通过；卡序见 CAO_CARDS。 */
+  var CAO_CARDS = [
+    { id:"wei", label:"护卫", detail:"原稿写「燕山三护卫」。誊本上，「护卫」被改成了「护军」。",
+      conflict:true, why:"护军是天子亲军的名目。奏稿上这两个字一改，府里就是私蓄禁旅——按字定罪，够杀头。" },
+    { id:"day2", label:"日期", detail:"誊本把「初三」写成了「初二」，差了一日。",
+      conflict:false, why:"抄手笔误，差一日无关紧要。这条对不上，但你没法证明它是无心的——记上去只会占自己的疏忽余量。" },
+    { id:"count", label:"八百", detail:"原稿写「壮士八百人入卫」。誊本上写的是「八十人」。",
+      conflict:true, why:"少写一个零，兵额差十倍。朝廷照此定「虚报」，府里真实的八百人反而成了查无实据的黑户——第 10 日点验要拿这个数。" },
+    { id:"title", label:"称呼", detail:"誊本把「昺」写作「炳」，笔画多了两点。",
+      conflict:false, why:"避讳笔误。写错官员名字失礼，但定不了罪——记上去只会占自己的疏忽余量。" },
+    { id:"month", label:"七月", detail:"原稿写「七月布防」。誊本上写的是「十月」。",
+      conflict:true, why:"布防时间差三个月。照誊本去查，那一夜府里该空着——时间对不上，就是「早有预谋」的铁证。" }
+  ];
+
+  MINIGAMES["qie-cao"] = {
+    /* 玩法指示（docs/29 §3.1，逐字） */
+    howto:"比稿：左看奏章抄件，右看原稿残页，逐行对照。<br>" +
+      "圈错：找出抄错的字，点标记；每圈一处，看清这一字为何要命。<br>" +
+      "交稿：圈齐三处交稿；漏圈或错圈，李友直的手会抖。<br>" +
+      "所得：拿到奏稿的真意——哪几处兵力与人期被改写，第 10 日藏兵就照它安排。",
+    render: function(done, ov){
+      ov = ov || {};
+      var st = { found:0, wrong:0, chances:2, retried:false };
+      var wrap = mEl();
+      wrap.appendChild(mEl("mg-head",
+        "<h2>乙 ·《窃草》｜文书校对</h2><p>" +
+        (ov.head || ("<b>玩法指示</b><br>" + MINIGAMES["qie-cao"].howto)) + "</p>"));
+
+      var cardsEl = mEl("mg-cards");
+      wrap.appendChild(cardsEl);
+      var statusEl = mEl("mg-status");
+      var resultEl = mEl("");
+
+      function update(){
+        statusEl.innerHTML =
+          "已圈 <b>" + st.found + "</b> 处错　·　疏忽余量 <b>" + st.chances + "</b> 次" +
+          "<span style='font-size:11px;color:#8A8578'>（错圈、漏圈真错处，都占一次）</span>";
+        if(st.found >= 3 && !statusEl.querySelector(".settle")){
+          var s = mBtn("交稿 · 已圈 " + st.found + " 处", "primary", function(){ settle(st.found); });
+          s.className += " settle";
+          statusEl.appendChild(s);
+        }
+      }
+
+      function judge(card, c){
+        if(card.classList.contains("marked") || card.classList.contains("bad") || card.classList.contains("off")) return;
+        card.classList.remove("open");
+        var tag = card.querySelector(".mg-card-tag");
+        if(c.conflict){
+          card.classList.add("marked");
+          tag.textContent = "已圈错";
+          st.found++;
+        } else {
+          card.classList.add("bad");
+          tag.textContent = "对不上，但你没法证明";
+          st.wrong++;
+          st.chances--;
+          card.querySelector(".mg-card-body").appendChild(
+            mEl("", "<span style='color:#B96A62;display:block;margin-top:6px'>" + c.why + "</span>"));
+        }
+        if(st.chances <= 0 && st.found < 3) return fail();
+        update();
+      }
+
+      function skip(card, c){
+        if(card.classList.contains("marked") || card.classList.contains("bad") || card.classList.contains("off")) return;
+        card.classList.remove("open");
+        card.classList.add("off");
+        var tag = card.querySelector(".mg-card-tag");
+        if(c.conflict){
+          tag.textContent = "漏掉了——这处要命";
+          st.wrong++;
+          st.chances--;
+          if(st.chances <= 0 && st.found < 3) return fail();
+        } else {
+          tag.textContent = "没圈，对的";
+        }
+        update();
+      }
+
+      CAO_CARDS.forEach(function(c){
+        var card = mEl("mg-card");
+        card.innerHTML =
+          '<div class="mg-card-hd"><span class="mg-card-name">' + c.label + '</span>' +
+          '<span class="mg-card-tag">未圈</span></div>' +
+          '<div class="mg-card-body">' + c.detail + '<div class="mg-btnrow"></div></div>';
+        var row = card.querySelector(".mg-btnrow");
+        row.appendChild(mBtn("圈出这一处", "primary", function(){ judge(card, c); }));
+        row.appendChild(mBtn("放过", "ghost", function(){ skip(card, c); }));
+        card.addEventListener("click", function(){
+          if(card.classList.contains("marked") || card.classList.contains("bad") || card.classList.contains("off")) return;
+          var wasOpen = card.classList.contains("open");
+          Array.prototype.forEach.call(cardsEl.children, function(x){ x.classList.remove("open"); });
+          if(!wasOpen) card.classList.add("open");
+        });
+        cardsEl.appendChild(card);
+      });
+
+      wrap.appendChild(statusEl);
+      wrap.appendChild(resultEl);
+
+      function fail(){
+        if(!st.retried) return showRetry();
+        settle(st.found);
+      }
+
+      function showRetry(){
+        resultEl.innerHTML = "";
+        var box = mEl("mg-result fail");
+        box.appendChild(mEl("", "<h3>看走眼了</h3>"));
+        box.appendChild(mEl("", "<p>一炷香烧了大半，你的眼睛开始发涩。李友直在旁边搓着手：「王爷，再、再看看？」</p>"));
+        var row = mEl("mg-btnrow");
+        row.appendChild(mBtn("再看一遍", "primary", function(){
+          st.retried = true; st.chances = 2; st.wrong = 0;
+          Array.prototype.forEach.call(cardsEl.children, function(x){
+            x.className = "mg-card";
+            x.querySelector(".mg-card-tag").textContent = "未圈";
+          });
+          resultEl.innerHTML = "";
+          var s = statusEl.querySelector(".settle"); if(s) s.remove();
+          update();
+        }));
+        row.appendChild(mBtn("不看了，交白卷", "ghost", function(){ settle(st.found); }));
+        box.appendChild(row);
+        resultEl.appendChild(box);
+      }
+
+      function settle(found){
+        var pass = found >= 3;
+        resultEl.innerHTML = "";
+        var box = mEl("mg-result" + (pass ? "" : " fail"));
+        box.appendChild(mEl("", "<h3>" + (pass ? "三个字，够杀八百人" : found === 2 ? "还差一处" : "什么也没看出来") + "</h3>"));
+        var res;
+        if(pass){
+          box.appendChild(mEl("", "<p>" +
+            "▲ 「差在三个字上。」你抬头，「这三个字，够杀八百人。」<br>" +
+            "【朱棣｜燕王】护卫改护军，八百改八十，七月改十月。改稿的人想让朝廷照着一张假纸来拿我。<br>" +
+            "李友直的脸白得像那张原稿：「小的……小的只管抄。」</p>"));
+          res = { pass:true, clues:["cao-error"], exp:0, prep:18, found:found };
+        } else if(found === 2){
+          box.appendChild(mEl("", "<p>你圈出两处。第三处混在纸缝里，怎么也找不出来。李友直的手在抖——他不知道自己是救了人，还是害了人。</p>"));
+          res = { pass:false, clues:[], exp:0, prep:8, found:found };
+        } else {
+          box.appendChild(mEl("", "<p>两张纸看了半个时辰，你什么也没看出来。李友直走的时候，天已经亮了。</p>"));
+          res = { pass:false, clues:[], exp:10, prep:0, found:found };
+        }
+        box.appendChild(mEl("mg-kv",
+          "<span>圈错 <b>" + found + " / 3</b></span>" +
+          "<span>准备度 <b>" + (res.prep >= 0 ? "+" + res.prep : res.prep) + "</b></span>" +
+          "<span>暴露度 <b>+" + res.exp + "</b></span>"));
+        box.appendChild(mEl("mg-shiliao",
+          '<span class="mg-badge">史实</span>布政司吏李友直窃其草，献之燕府。奏稿文书一字之差即可构成「虚报」「预谋」的罪名，朝廷按文字定罪是明初常例。' +
+          '<div class="src">——《明通鉴》卷十六</div>' +
+          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>「护卫改护军、八百改八十、七月改十月」三处改稿为设计演绎；李友直献稿为史实。</div>'));
+        var row = mEl("mg-btnrow");
+        row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
+        box.appendChild(row);
+        resultEl.appendChild(box);
+      }
+
+      update();
+      return wrap;
+    }
+  };
+
+  /* ---------- 庚 ·《点卯》｜配平入卫（D10，docs/32 §2，四路容量条 + 四轮点卯） ----------
+     八百人分四路出府（匠户 260 / 厨户 180 / 马夫 120 / 棺木 240，docs/29 §3.2），
+     每次点卯（半时辰）送 200 人——每拨 50，四拨一轮，共四轮。
+     同一次点卯里一路超过 100 人、夜里某路总数超容量、某路空缺，各记一笔；
+     巡卒记 ≤1 笔为最佳（docs/16 D9 三档：3=≤1 笔 / 2=两笔 / 0=三笔以上）。 */
+  var MAO_LANES = [
+    { id:"jiang", name:"匠户", cap:260, perRound:100, story:"匠人编伍，走西角门——府里真在修东西。" },
+    { id:"chu",   name:"厨户", cap:180, perRound:100, story:"厨役抬食盒，走后门——办丧事要开流水席。" },
+    { id:"mafu",  name:"马夫", cap:120, perRound:100, story:"马夫牵马，走马厩便道——马多，草料也得夜里运。" },
+    { id:"guan",  name:"棺木", cap:240, perRound:100, story:"棺木一具一具抬，走正门——丧事办给全北平看。" }
+  ];
+  var MAO_ROUNDS = 4, MAO_BATCH = 50, MAO_PER_ROUND = 200;
+
+  MINIGAMES["dian-mao"] = {
+    /* 玩法指示（docs/29 §3.2，逐字） */
+    howto:"分人：把八百人分进匠户、厨户、马夫、棺木四类，每类有上限。<br>" +
+      "错时：同一类别在同一次点卯里超过上限，超过就被记一笔。<br>" +
+      "点卯：巡卒每半个时辰点一次，撑到全部入府。<br>" +
+      "所得：人藏进去了，城里也就传开「燕王府在办丧事」——这正是你要的掩护。",
+    render: function(done, ov){
+      ov = ov || {};
+      var st = { round:1, sent:0, laneTotal:{}, laneRound:{}, marks:[] };
+      MAO_LANES.forEach(function(l){ st.laneTotal[l.id] = 0; st.laneRound[l.id] = 0; });
+      var wrap = mEl();
+      wrap.appendChild(mEl("mg-head",
+        "<h2>庚 ·《点卯》｜配平入卫</h2><p>" +
+        (ov.head || ("<b>玩法指示</b><br>" + MINIGAMES["dian-mao"].howto)) + "</p>"));
+
+      var lanesEl = mEl("mg-mao-lanes");
+      var laneRows = {};
+      MAO_LANES.forEach(function(l){
+        var row = mEl("mg-mao-row");
+        row.innerHTML =
+          '<span class="mg-mao-name">' + l.name + '</span>' +
+          '<span class="mg-mao-cap">已入 <b class="t">0</b> / ' + l.cap + '</span>' +
+          '<span class="mg-mao-round">本轮 <b class="r">0</b> / ' + l.perRound + '</span>' +
+          '<span class="mg-mao-mark"></span>';
+        var send = mBtn("＋" + MAO_BATCH + " 人", "primary", function(){ sendBatch(l, row); });
+        row.appendChild(send);
+        lanesEl.appendChild(row);
+        laneRows[l.id] = row;
+      });
+      wrap.appendChild(lanesEl);
+
+      var statusEl = mEl("mg-status");
+      var resultEl = mEl("");
+      statusEl.innerHTML = '第 <b class="rd">1</b> / ' + MAO_ROUNDS + ' 次点卯　·　本轮未点 <b class="left">' + MAO_PER_ROUND +
+        '</b> 人　·　记档 <b class="mk">0</b> 笔';
+      wrap.appendChild(statusEl);
+      wrap.appendChild(resultEl);
+
+      function refresh(){
+        MAO_LANES.forEach(function(l){
+          var row = laneRows[l.id];
+          row.querySelector(".t").textContent = st.laneTotal[l.id];
+          row.querySelector(".r").textContent = st.laneRound[l.id];
+          row.querySelector(".mg-mao-mark").textContent =
+            st.laneTotal[l.id] > l.cap ? "超容量——已被记档" :
+            st.laneRound[l.id] > l.perRound ? "本轮超员——已被记档" : "";
+        });
+        statusEl.querySelector(".rd").textContent = st.round;
+        statusEl.querySelector(".left").textContent = MAO_PER_ROUND - st.sent;
+        statusEl.querySelector(".mk").textContent = st.marks.length;
+      }
+
+      function markOnce(reason){
+        st.marks.push(reason);
+        refresh();
+      }
+
+      function sendBatch(l, row){
+        if(st.sent >= MAO_PER_ROUND || resultEl.innerHTML) return;
+        st.laneTotal[l.id] += MAO_BATCH;
+        st.laneRound[l.id] += MAO_BATCH;
+        st.sent += MAO_BATCH;
+        /* 同一次点卯里单路超上限：当场记一笔 */
+        if(st.laneRound[l.id] > l.perRound) markOnce(l.name + "本轮超员");
+        refresh();
+        if(st.sent >= MAO_PER_ROUND) endRound();
+      }
+
+      function endRound(){
+        var log = mEl("mg-hint", "巡卒提灯走过，点卯一次。");
+        statusEl.appendChild(log);
+        if(st.round >= MAO_ROUNDS) return settle();
+        st.round++;
+        st.sent = 0;
+        MAO_LANES.forEach(function(l){ st.laneRound[l.id] = 0; });
+        refresh();
+      }
+
+      function settle(){
+        /* 夜终总账：某路超容量、某路空缺，各记一笔 */
+        MAO_LANES.forEach(function(l){
+          if(st.laneTotal[l.id] > l.cap) markOnce(l.name + "夜里超容量");
+          else if(st.laneTotal[l.id] === 0) markOnce(l.name + "整夜空缺");
+        });
+        var marks = st.marks.length;
+        var score = marks <= 1 ? 3 : marks === 2 ? 2 : 0;
+        var res = score === 3
+          ? { pass:true, clues:[], exp:0, prep:24, score:score }
+          : score === 2
+            ? { pass:false, clues:[], exp:12, prep:12, score:score }
+            : { pass:false, clues:[], exp:20, prep:4, score:score };
+        resultEl.innerHTML = "";
+        var box = mEl("mg-result" + (score === 3 ? "" : " fail"));
+        box.appendChild(mEl("", "<h3>" + (score === 3 ? "八百，一个不少" : marks === 2 ? "记了两笔" : "巡卒把每一笔都记下了") + "</h3>"));
+        box.appendChild(mEl("", "<p>" + (score === 3
+          ? "四更前，最后一个抬棺的进了角门。张玉把册子合上：八百，一个不少。第二天，北平城里传开了：燕王府在办丧事。"
+          : marks === 2
+            ? "人进来了，但那两笔会被写进今天的邸报里。巡卒的灯笼在你府门口停了两次。"
+            : "天亮时才进齐。巡卒把每一笔都记下了——还有一支箭，会替他们把这笔账送到府里。") + "</p>"));
+        var laneSummary = MAO_LANES.map(function(l){
+          return l.name + " " + st.laneTotal[l.id] + "/" + l.cap;
+        }).join("　");
+        box.appendChild(mEl("mg-kv",
+          "<span>记档 <b>" + marks + " 笔</b></span>" +
+          "<span>" + laneSummary + "</span>" +
+          "<span>准备度 <b>+" + res.prep + "</b></span>" +
+          "<span>暴露度 <b>+" + res.exp + "</b></span>"));
+        box.appendChild(mEl("mg-shiliao",
+          '<span class="mg-badge">史实</span>燕王亟呼护卫张玉、朱能等，帅壮士八百人入卫。以医官殓死士、畜鹅扰声、棺木掩兵的说法出自史料与后世演绎的杂糅。' +
+          '<div class="src">——《明通鉴》卷十六</div>' +
+          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>四路容量、半时辰点卯与「记档」规则为游戏化的设计演绎，非史料定数。</div>'));
+        var row = mEl("mg-btnrow");
+        row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
+        box.appendChild(row);
+        resultEl.appendChild(box);
+      }
+
+      refresh();
+      return wrap;
+    }
+  };
+
   /* ==================== 触发系统（docs/31 §1.2，任务 4） ====================
      模型：触发 = 日范围命中 ∧ 门禁(S 真实字段) ∧ 随机(p0 + Σ修正 >= U[0,1])。
      池结构（每日上限 1 主触发 + 1 复用）：
@@ -1952,6 +2260,23 @@
     "ting-shu:7": {
       head:"你靠回瓦子角落。同一段书又开讲了，这一次你听的是第三层意思——哪些话在教你怎么熬过去。<br>记句：听到「话过三张嘴，就不是原话了」，点句末圆点记下。<br>回想：听完点「回想一下」，记对三句才算听懂。<br>所得：拿到「别信第二手的话」——第 8 日有人来传话时，你知道该先信谁。",
       clueText:"别信第二手的话——第 8 日有人来传话时，你知道该先信谁"
+    },
+    /* D8-14 分布复用文案（八至十四日分布规格，逐字） */
+    "ting-shu:8": {
+      head:"<b>玩法指示</b><br>再听：使者在南京开了口，瓦子今晚专讲「传话的人」。<br>记句：听到「话过三张嘴，就不是原话了」，点句末圆点记下。<br>回想：听完点「回想一下」，记对三句才算听懂。<br>所得：拿到「别信第二手的话」——第 8 日有人来传话时，你知道该先信谁。",
+      clueText:"※ 往后的表演选项里，「别信第二手的话」多一层托底：同样的疯，露得少些。"
+    },
+    "ting-shu:9": {
+      head:"<b>玩法指示</b><br>再听：名单将下，瓦子今晚专讲「数人头的账」。<br>记句：听到「话过三张嘴，就不是原话了」，点句末圆点记下。<br>回想：听完点「回想一下」，记对三句才算听懂。<br>所得：拿到「别信第二手的话」——第 8 日有人来传话时，你知道该先信谁。",
+      clueText:"※ 数人头时别忘了折价——账算得清，人才藏得住。"
+    },
+    "yan-yin:12": {
+      head:"<b>玩法指示</b><br>复核：围府在即，城门口换了生面孔的防兵，借问路翻他腰间的引。<br>记疑：在「记下矛盾」与「划掉」之间取舍，找出三处对不上的地方；记错或误划真线索各扣一次疏忽余量，扣满两次盘查失败。记错一处，结算降一档。<br>收手：记满三处，点「收手结算」。<br>所得：拿到「换防内情」——伏兵方位多一分把握。",
+      clueText:"※ 城防生面孔的路引已验——伏兵从哪门进，你心里有数。"
+    },
+    "yan-yin:13": {
+      head:"<b>玩法指示</b><br>复核：围府在即，城门口换了生面孔的防兵，借问路翻他腰间的引。<br>记疑：在「记下矛盾」与「划掉」之间取舍，找出三处对不上的地方；记错或误划真线索各扣一次疏忽余量，扣满两次盘查失败。记错一处，结算降一档。<br>收手：记满三处，点「收手结算」。<br>所得：拿到「换防内情」——伏兵方位多一分把握。",
+      clueText:"※ 城防生面孔的路引已验——伏兵从哪门进，你心里有数。"
     }
   };
 
@@ -2006,9 +2331,9 @@
     if(hook.kind === "night"){                          /* 夜间池：听书复用 → 校更 */
       if(S.mgTriggered && S.mgTriggered.day === day) return null;   /* 校更独占夜间时段 */
       var pool = [];
-      if((day === 4 || day === 5 || day === 7) && S.storyteller < 2){
+      if((day === 4 || day === 5 || day === 7 || day === 8 || day === 9) && S.storyteller < 2){
         pool.push({ id:"ting-shu",
-          p:0.25 + (S.exp >= 40 ? 0.15 : 0) + (S.storyteller >= 1 ? -0.10 : 0) + (day === 7 ? 0.10 : 0),
+          p:0.25 + (S.exp >= 40 ? 0.15 : 0) + (S.storyteller >= 1 ? -0.10 : 0) + (day === 7 ? 0.10 : 0) + (day === 9 ? 0.10 : 0),
           ov:MG_REUSE["ting-shu:" + day] || null });
       }
       var pXG = null;                                   /* 校更（docs/31 §2.2 逐日数值） */
@@ -2017,7 +2342,16 @@
         if(S.clues["spy-fake-yin"] && S.exp >= 20) pXG = 0.40 + (S.clues["spy-suspicious"] ? 0.10 : 0);
       }
       else if(day === 7) pXG = 0.10;
-      if(pXG !== null) pool.push({ id:"xiao-geng", p:pXG, ov:null });
+      /* 八至十四日分布：D8-13 夜间校更；D12/D13 围府前产线，D14 不插 */
+      else if(day >= 8 && day <= 13){
+        pXG = 0.30 + (S.exp >= 60 ? 0.15 : 0) + (S.arrow === 1 ? 0.10 : 0) + ((day === 12 || day === 13) ? 0.15 : 0);
+      }
+      if(pXG !== null){
+        var xgOv = (day === 12 || day === 13)
+          ? { clueText:"围府前夜——这条「后门有人出入」的硬线索，直接进明日的布宴盘算", hardClue:"night-gate" }
+          : null;
+        pool.push({ id:"xiao-geng", p:pXG, ov:xgOv });
+      }
       return rollCandidate(day, pool, hook);
     }
     /* 日间池（街市 / 指认前）：验引复用 → 辨钞 */
@@ -2030,9 +2364,18 @@
         p:0.30 + (S.clues["spy-suspicious"] ? 0.25 : 0) + (S.exp >= 60 ? 0.10 : 0) + (day === 6 ? 0.20 : 0),
         ov:MG_REUSE["yan-yin:" + day] || null });
     }
-    if(day >= 4 && day <= 7 && hook.streetMarket){      /* 辨钞：街市节点（当铺节点概率更高） */
+    /* 八至十四日分布：D12/D13 围府前复核换防（门禁 exp>=40） */
+    if((day === 12 || day === 13) && hook.yanYinTarget && S.exp >= 40){
+      pool2.push({ id:"yan-yin",
+        p:0.25 + (S.exp >= 60 ? 0.15 : 0) + (day === 13 ? 0.10 : 0),
+        ov:MG_REUSE["yan-yin:" + day] || null });
+    }
+    /* 辨钞：街市节点（当铺节点概率更高）；D12 采买节点单独式 */
+    if((day >= 4 && day <= 7 || day === 12) && hook.streetMarket){
       pool2.push({ id:"bian-chao",
-        p:(S.node === "pawn" ? 0.55 : 0.15) + (S.clues["spy-fake-yin"] ? 0.10 : 0) + (S.prep < 60 ? 0.10 : 0),
+        p:day === 12
+          ? (S.node === "pawn" ? 0.45 : 0.15) + (S.prep < 60 ? 0.10 : 0)
+          : (S.node === "pawn" ? 0.55 : 0.15) + (S.clues["spy-fake-yin"] ? 0.10 : 0) + (S.prep < 60 ? 0.10 : 0),
         ov:null });
     }
     return rollCandidate(day, pool2, hook);
@@ -2953,7 +3296,15 @@
     play([
       { who:"旁白", text:"张信走后，姚广孝从屏风后面出来，说了一句。", kind:"narr" },
       { who:"姚广孝", role:"燕王府僧人", text:"殿下，从今夜起，可以谋了。" }
-    ], function(){ dayGate(9, "六月廿九 · 窃草", "第八日过去了。你第一次在别人面前，不装了。", startDay9); });
+    ], function(){
+      /* 触发系统：D8 夜间钩子（听书复用 / 校更，入夜节点） */
+      if(maybeTriggerMg(8, { kind:"night", after:day8Gate9 })) return;
+      day8Gate9();
+    });
+  }
+
+  function day8Gate9(){
+    dayGate(9, "六月廿九 · 窃草", "第八日过去了。你第一次在别人面前，不装了。", startDay9);
   }
 
   /* ---------------- 第 9 日 · 六月廿九 ·《窃草》 ---------------- */
@@ -2972,14 +3323,14 @@
       { who:"朱棣", role:"燕王", text:"（指腹压着纸）这两张，差在哪儿？" }
     ], function(){
       showShiliao("布政司吏李友直窃其草，献之府中。昺等部署卫卒及屯田军士，布列城中。", "《明通鉴》卷十六", "史实");
-      /* TODO: 《窃草》文书校对小游戏（docs/16 §7 / docs/09）——本轮只留钩子。
-         接入时替换下面文字分支为 runMinigame("qie-cao", afterQieCao)。 */
+      /* 《窃草》文书校对小游戏（docs/32 §2 P1，复用验引卡片壳）——已接回主流程。
+         结算数值沿用原文字三档（18/8/−4+10，见 afterQieCao）。 */
       setLine("旁白", "", "三处要命的错字混在纸上：护军/护卫、八十/八百、十月/七月。你有一炷香。", "narr");
-      choose([
-        { label:"三处全指出", sub:"纸上对得一丝不差｜准备 +18", onPick:function(){ afterQieCao(3); } },
-        { label:"指出两处", sub:"还有一处没看清｜准备 +8", onPick:function(){ afterQieCao(2); } },
-        { label:"一炷香太久，什么也没看出", sub:"李友直的手在抖｜准备 −4，暴露 +10", onPick:function(){ afterQieCao(0); } }
-      ]);
+      runMinigame("qie-cao", function(r){
+        (r.clues || []).forEach(function(c){ S.clues[c] = true; });
+        renderBars();
+        afterQieCao(r.found != null ? r.found : (r.pass ? 3 : 0));
+      });
     });
   }
 
@@ -2994,8 +3345,15 @@
 
   function day9End(){
     setScene("第 9 日结束");
-    play([{ who:"旁白", text:"张昺把卫卒布进了城。街口的更夫，换了人。", kind:"narr" }],
-      function(){ dayGate(10, "六月三十 · 点卯", "第九日过去了。城里的眼睛，比昨天多。", startDay10); });
+    play([{ who:"旁白", text:"张昺把卫卒布进了城。街口的更夫，换了人。", kind:"narr" }], function(){
+      /* 触发系统：D9 夜间钩子（听书复用 / 校更，入夜节点；窃草已在白天结算） */
+      if(maybeTriggerMg(9, { kind:"night", after:day9Gate10 })) return;
+      day9Gate10();
+    });
+  }
+
+  function day9Gate10(){
+    dayGate(10, "六月三十 · 点卯", "第九日过去了。城里的眼睛，比昨天多。", startDay10);
   }
 
   /* ---------------- 第 10 日 · 六月三十 ·《点卯》 ---------------- */
@@ -3014,14 +3372,12 @@
       { who:"旁白", text:"第二天，北平城里传开了：燕王府在办丧事，王爷病得连棺材都备好了。", kind:"narr" }
     ], function(){
       showShiliao("燕王亟呼护卫张玉、朱能等，帅壮士八百人入卫。", "《明通鉴》卷十六", "史实");
-      /* TODO: 《点卯》四路配平小游戏（docs/16 §7 / docs/09）——本轮只留钩子。
-         接入时替换下面文字分支为 runMinigame("dian-mao", afterDianMao)。 */
+      /* 《点卯》四路配平小游戏（docs/32 §2）——已接回主流程。
+         结算数值沿用原文字三档（24/12+12/4+20+arrow，见 afterDianMao）。 */
       setLine("旁白", "", "匠户、厨户、马夫、棺木。四路进去多少人，决定第 13 日府里有没有人挡箭。", "narr");
-      choose([
-        { label:"四路配平，八百人一夜进齐", sub:"巡卒记 ≤1 笔｜准备 +24", onPick:function(){ afterDianMao(3); } },
-        { label:"勉强进齐，被记两笔", sub:"准备 +12，暴露 +12", onPick:function(){ afterDianMao(2); } },
-        { label:"赶时间，被记三笔以上", sub:"准备 +4，暴露 +20，第 13 日有人中箭", onPick:function(){ afterDianMao(0); } }
-      ]);
+      runMinigame("dian-mao", function(r){
+        afterDianMao(r.score != null ? r.score : (r.pass ? 3 : 0));
+      });
     });
   }
 
@@ -3098,13 +3454,30 @@
       { who:"旁白", text:"葛诚站在廊下，一直在看你的手。", kind:"narr" }
     ], function(){
       showShiliao("遣中使示以所逮姓名，乃至。", "《明通鉴》卷十六", "史实");
-      setLine("旁白", "", "这是全作唯一一场自己人捆自己人的戏。捆给谁看？", "narr");
+      day12Buy();
+    });
+  }
+
+  /* 触发系统：D12 日间钩子——自捆前出府采买（docs/32 §2 分布规格；府里没街市场景，按规格补一段旁白节点） */
+  function day12Buy(){
+    setScene("北平 · 街市");
+    play([
+      { who:"旁白", text:"七月初二，府里要办事，采买的人从后门进出——你也要出府一趟。", kind:"narr" },
+      { who:"旁白", text:"麻绳、白布、香烛。掌柜的照旧收钱，不抬头。街上换了生面孔的防兵，个个腰里别着引。", kind:"narr" },
+      { who:"朱棣", role:"燕王", text:"（把玉塞过去）记账上。今日这笔，不能欠。" }
+    ], function(){
+      if(maybeTriggerMg(12, { kind:"street", streetMarket:true, yanYinTarget:true, after:day12Choose })) return;
+      day12Choose();
+    });
+  }
+
+  function day12Choose(){
+    setLine("旁白", "", "这是全作唯一一场自己人捆自己人的戏。捆给谁看？", "narr");
       choose([
         { label:"捆紧，当众骂一句「都是你们害我」", sub:"葛诚信了｜准备 +20，暴露 −12，面具 +15", onPick:function(){ day12Pick(0); } },
         { label:"捆松，偷偷留一把刀在朱能袖里", sub:"第 14 日伏兵 +1｜准备 +10，暴露 +6，面具 −8", onPick:function(){ day12Pick(1); } },
         { label:"捆到一半停手，看着葛诚", sub:"吓住他，也提醒了他｜准备 +4，暴露 +14，面具 −20", onPick:function(){ day12Pick(2); } }
       ]);
-    });
   }
 
   function day12Pick(k){
@@ -3185,8 +3558,13 @@
       { who:"旁白", text:"准备度 +" + dp + "，暴露度 " + (de >= 0 ? "+" + de : de), kind:"narr" }
     ], function(){
       setScene("第 13 日结束");
-      choose([{ label:"进入第 14 日", sub:"七月初四 · 掷瓜", onPick:startDay14 }]);
+      if(maybeTriggerMg(13, { kind:"night", after:day13Gate14 })) return;
+      day13Gate14();
     });
+  }
+
+  function day13Gate14(){
+    choose([{ label:"进入第 14 日", sub:"七月初四 · 掷瓜", onPick:startDay14 }]);
   }
 
   /* ---------------- 第 14 日 · 七月初四 ·《掷瓜》 ---------------- */

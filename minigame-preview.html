@@ -1,0 +1,1635 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>小游戏预览 · 北平十四日</title>
+<style>
+:root{
+    --ink:#040705;
+    --ink2:#08110D;
+    --jade:#0E1B14;
+    --jade2:#17301F;
+    --pale:#CFE0C6;
+    --pale-dim:rgba(207,224,198,.60);
+    --bright:#A9D98B;
+    --bone:#EFE9D6;
+    --gold:#D2AC63;
+    --gold-hi:#F3DDA4;
+    --gold-dim:rgba(210,172,99,.42);
+    --paper:#D9D3BE;
+    --paper2:#C2BCA6;
+    --paper-ink:#2B2519;
+    --paper-ink-dim:rgba(43,37,25,.55);
+    --seal:#9E3F35;
+    --btn-ink:#2C2518;
+    /* 统一分布函数（docs/24 §2.2）：短边基准 + 方向系数。
+       横竖屏复用同一函数，横屏只覆盖系数；宽度断点只管排列不改尺度。
+       --s 用 vmin：地址栏伸缩不改短边，纸本不会被顶掉半截。 */
+    --s:100vmin;
+    --k-dock:.60; --k-port:1.05; --k-font:.045;
+    --k-head:.18; --k-shoulder:.38; --k-hand:.48; --mask-fade:.58;
+    --dock-min:180px; --port-min:260px;
+    --port-sink:8vmin; --choice-gap:1.5vmin; --choice-cols:1;
+    --intel-top:8.6vh;
+    --dock-h:clamp(var(--dock-min),calc(var(--k-dock)*var(--s)),300px);
+    --port-h:clamp(var(--port-min),calc(var(--k-port)*var(--s)),540px);
+    --fs-body:clamp(16.7px,calc(var(--k-font)*var(--s)),20px);
+    /* 手保护带下沿的视口 Y = 立绘顶 + --k-hand × 立绘高（docs/24 §2.2）。
+       展开后 = 100vh - (dock-h - port-sink) - (1 - k-hand) × port-h。
+       选项 top 钉在这条线上，--k-hand 才真正接进布局而不是只当摆设。 */
+    --hand-line:calc(100vh - var(--dock-h) + var(--port-sink) - (1 - var(--k-hand)) * var(--port-h));
+    /* 主题 LUT：贴图是位图，改不了色相，只能整体滤镜。
+       --lut 必须写成恒等变换而不是 none —— filter 列表里不能混 none。 */
+    --lut:saturate(1) brightness(1) contrast(1);
+    --lut-btn:saturate(1.12) contrast(1.06);
+    --lut-btn-h:saturate(1.14) contrast(1.05);
+    --lut-ghost:saturate(.42) brightness(.62) contrast(1.08);
+    --lut-ghost-h:saturate(.55) brightness(.72) contrast(1.06);
+    --serif:"Songti SC","STSong","SimSun","Noto Serif SC","Source Han Serif SC",Georgia,serif;
+    --sans:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+  }
+
+  /* ---------- 五套配色（方案与取舍见 docs/19） ----------
+     A 玄绿（默认，不改）／B 朱砂冷灰／C 靛青月白／D 赭石土黄／E 松烟石绿。
+     切法：BB.setTheme('cinnabar')，或 index.html?theme=indigo。
+     说明：这里只换令牌 + LUT。纸本/按钮是位图，LUT 能改色调、改不了金属质感——
+     所以这五套是"看方向"的稿，定稿后按选定方案重出 UI-01/02/03。 */
+  :root[data-theme="cinnabar"]{
+    --paper-shade:rgba(118,104,94,.30);
+
+    --ink:#0A0807; --ink2:#14100E; --jade:#1C1715; --jade2:#2E2521;
+    --pale:#D8CFC4; --pale-dim:rgba(216,207,196,.60); --bright:#C9A27A;
+    --bone:#EDE6DC; --gold:#B08A5E; --gold-hi:#D9BD94; --gold-dim:rgba(176,138,94,.42);
+    --paper:#D5CEC4; --paper2:#BAB2A7; --paper-ink:#2A2622; --paper-ink-dim:rgba(42,38,34,.58);
+    --seal:#A63A2E; --btn-ink:#2A2622;
+    --lut:saturate(.5) contrast(1.05) brightness(.93);
+    --lut-btn:saturate(.46) contrast(1.05) brightness(.98);
+    --lut-btn-h:saturate(.52) contrast(1.04) brightness(1.02);
+    --lut-ghost:saturate(.2) brightness(.60) contrast(1.08);
+    --lut-ghost-h:saturate(.26) brightness(.70) contrast(1.06);
+  }
+  :root[data-theme="indigo"]{
+    --paper-shade:rgba(62,88,124,.34);
+
+    --ink:#05070C; --ink2:#0A0F18; --jade:#101823; --jade2:#1B2740;
+    --pale:#C9D6E4; --pale-dim:rgba(201,214,228,.62); --bright:#8FB6D9;
+    --bone:#E8EDF2; --gold:#8FA6BE; --gold-hi:#CFE0F0; --gold-dim:rgba(143,166,190,.44);
+    --paper:#CBD3DC; --paper2:#B0B9C4; --paper-ink:#232A33; --paper-ink-dim:rgba(35,42,51,.58);
+    --seal:#9E4B4B; --btn-ink:#1B2430;
+    --lut:hue-rotate(150deg) saturate(.45) brightness(.90) contrast(1.03);
+    --lut-btn:hue-rotate(150deg) saturate(.42) brightness(.96) contrast(1.02);
+    --lut-btn-h:hue-rotate(150deg) saturate(.46) brightness(1.02) contrast(1.02);
+    --lut-ghost:hue-rotate(150deg) saturate(.2) brightness(.58) contrast(1.08);
+    --lut-ghost-h:hue-rotate(150deg) saturate(.24) brightness(.68) contrast(1.06);
+  }
+  :root[data-theme="ochre"]{
+    --paper-shade:rgba(122,88,44,.30);
+
+    --ink:#0D0805; --ink2:#1A120A; --jade:#241A10; --jade2:#3B2A18;
+    --pale:#E3D3B6; --pale-dim:rgba(227,211,182,.64); --bright:#C9B36A;
+    --bone:#F3E8D2; --gold:#C99A57; --gold-hi:#EBC98A; --gold-dim:rgba(201,154,87,.44);
+    --paper:#E0D2B4; --paper2:#C6B692; --paper-ink:#33261A; --paper-ink-dim:rgba(51,38,26,.58);
+    --seal:#A4482F; --btn-ink:#33261A;
+    --lut:sepia(.42) saturate(.85) brightness(.90) contrast(1.02);
+    --lut-btn:sepia(.22) saturate(1.05) brightness(1.03) contrast(1.04);
+    --lut-btn-h:sepia(.2) saturate(1.08) brightness(1.06) contrast(1.03);
+    --lut-ghost:sepia(.3) saturate(.4) brightness(.66) contrast(1.06);
+    --lut-ghost-h:sepia(.28) saturate(.46) brightness(.74) contrast(1.05);
+  }
+  :root[data-theme="pine"]{
+    --paper-shade:rgba(76,106,86,.36);
+
+    --ink:#060806; --ink2:#0C120E; --jade:#13211A; --jade2:#22402F;
+    --pale:#C2D4C8; --pale-dim:rgba(194,212,200,.60); --bright:#7FA98B;
+    --bone:#E6E8DC; --gold:#9FAE8C; --gold-hi:#C8D3B4; --gold-dim:rgba(159,174,140,.44);
+    --paper:#CFD3C2; --paper2:#B4B9A8; --paper-ink:#242A24; --paper-ink-dim:rgba(36,42,36,.58);
+    --seal:#8E4A42; --btn-ink:#242A24;
+    --lut:hue-rotate(55deg) saturate(.62) brightness(.86) contrast(1.03);
+    --lut-btn:hue-rotate(55deg) saturate(.55) brightness(.94) contrast(1.05);
+    --lut-btn-h:hue-rotate(55deg) saturate(.6) brightness(.99) contrast(1.04);
+    --lut-ghost:hue-rotate(55deg) saturate(.25) brightness(.56) contrast(1.08);
+    --lut-ghost-h:hue-rotate(55deg) saturate(.3) brightness(.66) contrast(1.06);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,
+body{margin:0;background:var(--ink);color:var(--paper);font-family:var(--sans);min-height:100vh}
+/* ---------- 小游戏覆盖层 ---------- */
+  .mg-overlay{
+    position:fixed; inset:0; z-index:95; display:none;
+    align-items:center; justify-content:center; padding:18px;
+    background:rgba(3,7,5,.82);
+    -webkit-backdrop-filter:blur(5px); backdrop-filter:blur(5px);
+  }
+  .mg-overlay.show{display:flex}
+  .mg-sheet{
+    width:100%; max-width:800px; max-height:92vh; max-height:92dvh; overflow-y:auto;
+    padding:24px 26px 26px; border:1px solid rgba(138,107,50,.45);
+    background:linear-gradient(180deg,#E6DFC7,#D3CCB3);
+    box-shadow:0 34px 80px rgba(0,0,0,.62), inset 0 0 60px rgba(255,255,255,.18);
+    color:var(--paper-ink);
+  }
+  .mg-sheet::-webkit-scrollbar{width:8px}
+  .mg-sheet::-webkit-scrollbar-thumb{background:rgba(138,107,50,.35)}
+  .mg-head{margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid rgba(138,107,50,.28)}
+  .mg-head h2{font-family:var(--serif); font-size:19px; font-weight:500; letter-spacing:4px; color:#3B3223; margin-bottom:6px}
+  .mg-head p{font-size:12.5px; line-height:1.8; color:rgba(43,37,25,.66)}
+  .mg-grid{display:grid; grid-template-columns:1fr 1fr; gap:18px}
+  @media(max-width:720px){ .mg-grid{grid-template-columns:1fr} }
+  .mg-yin{
+    background:linear-gradient(180deg,#EEE7D2,#E2DAC2);
+    border:1px solid rgba(138,107,50,.35);
+    padding:18px 20px 30px; position:relative;
+    font-family:var(--serif);
+    box-shadow:inset 0 0 30px rgba(255,255,255,.35);
+  }
+  .mg-yin::before{content:"路 引"; position:absolute; top:8px; right:12px; font-size:11px; letter-spacing:5px; color:rgba(96,79,52,.55)}
+  .mg-yin-row{display:flex; gap:10px; padding:5px 0; border-bottom:1px dotted rgba(138,107,50,.28)}
+  .mg-yin-row:last-of-type{border-bottom:0}
+  .mg-yin-k{color:rgba(96,79,52,.7); font-size:12px; min-width:52px; letter-spacing:1px}
+  .mg-yin-v{font-size:14px; letter-spacing:1px; color:var(--paper-ink)}
+  .mg-yin-v em{font-style:normal; border-bottom:1px solid rgba(158,63,53,.6); padding-bottom:1px}
+  .mg-seal{position:absolute; right:18px; bottom:18px; width:50px; height:50px; border:2px solid rgba(158,63,53,.8); overflow:hidden; transform:rotate(-6deg); opacity:.85}
+  .mg-seal span{position:absolute; left:-22px; top:9px; font-size:14px; color:var(--seal); white-space:nowrap; font-family:var(--serif)}
+  .mg-seal-note{position:absolute; right:18px; bottom:2px; font-size:10px; color:rgba(96,79,52,.6)}
+  .mg-cards{display:flex; flex-direction:column; gap:8px}
+  .mg-card{
+    border:1px solid rgba(138,107,50,.28); background:rgba(252,248,236,.72);
+    padding:10px 13px; cursor:pointer; transition:.14s;
+  }
+  .mg-card:hover{border-color:rgba(138,107,50,.6); background:#FCF8EC}
+  .mg-card-hd{display:flex; justify-content:space-between; align-items:center}
+  .mg-card-name{font-size:13.5px; font-weight:500; letter-spacing:1px}
+  .mg-card-tag{font-size:11.5px; color:rgba(43,37,25,.55)}
+  .mg-card-body{display:none; margin-top:8px; padding-top:8px; border-top:1px dashed rgba(138,107,50,.3); font-size:12.5px; color:#3E3829; line-height:1.75}
+  .mg-card.open{border-color:rgba(43,72,54,.55)}
+  .mg-card.open .mg-card-body{display:block}
+  .mg-card.marked{border-color:#4A7C59; background:#EAF2E2}
+  .mg-card.marked .mg-card-tag{color:#3F6B4C}
+  .mg-card.bad{border-color:rgba(158,63,53,.7); background:#F3E4DE}
+  .mg-card.bad .mg-card-tag{color:var(--seal)}
+  .mg-card.off{opacity:.42}
+  .mg-btnrow{display:flex; gap:8px; margin-top:10px; flex-wrap:wrap}
+  .mg-btn{
+    font:inherit; font-size:12.5px; padding:7px 14px; cursor:pointer;
+    border:1px solid rgba(138,107,50,.42); background:rgba(252,248,236,.85); color:#3B3223;
+    transition:.14s; letter-spacing:1px;
+  }
+  .mg-btn:hover{border-color:#3B3223; background:#FCF8EC}
+  .mg-btn.primary{background:linear-gradient(180deg,#E8D6A8,#C79A43); border-color:rgba(138,107,50,.8); color:#2A2115}
+  .mg-btn.primary:hover{filter:brightness(1.07)}
+  .mg-btn.ghost{background:transparent; color:rgba(43,37,25,.6); border-color:rgba(138,107,50,.28)}
+  .mg-status{
+    margin-top:14px; padding:10px 14px; display:flex; justify-content:space-between;
+    align-items:center; gap:10px; font-size:12.5px; flex-wrap:wrap;
+    background:rgba(252,248,236,.7); border:1px solid rgba(138,107,50,.28);
+  }
+  .mg-status b{color:#3F6B4C}
+  .mg-box{
+    background:rgba(252,248,236,.72); border:1px solid rgba(138,107,50,.28);
+    padding:14px 16px; min-height:240px; max-height:42vh; overflow-y:auto;
+  }
+  .mg-line{display:flex; gap:9px; align-items:flex-start; padding:6px 0; border-bottom:1px dotted rgba(138,107,50,.24)}
+  .mg-line:last-child{border-bottom:0}
+  .mg-dot{
+    flex:0 0 auto; width:13px; height:13px; border-radius:50%;
+    border:1px solid rgba(43,37,25,.45); margin-top:7px; cursor:pointer; background:transparent; transition:.14s;
+  }
+  .mg-dot:hover{border-color:var(--gold)}
+  .mg-dot.on{background:var(--gold); border-color:var(--gold); box-shadow:0 0 10px rgba(210,172,99,.7)}
+  .mg-txt{flex:1; font-family:var(--serif); font-size:13px; line-height:1.85; letter-spacing:.5px}
+  /* 丙《辨钞》：四张宝钞并排，看押印/字号/帘纹/墨色挑伪钞 */
+  .mg-notes{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
+  @media(max-width:520px){ .mg-notes{grid-template-columns:1fr} }
+  .mg-note{
+    position:relative; border:1px solid rgba(138,107,50,.4); padding:12px 14px 14px; cursor:pointer;
+    background:linear-gradient(180deg,#EFE8D2,#E6DEC4); font-family:var(--serif); transition:.14s;
+  }
+  .mg-note:hover{border-color:rgba(138,107,50,.75)}
+  .mg-note::after{content:"大 明 宝 钞"; position:absolute; top:7px; right:9px; font-size:9.5px; letter-spacing:3px; color:rgba(96,79,52,.5)}
+  .mg-note-row{display:flex; gap:8px; padding:3px 0; border-bottom:1px dotted rgba(138,107,50,.26); font-size:12.5px}
+  .mg-note-row:last-of-type{border-bottom:0}
+  .mg-note-k{color:rgba(96,79,52,.66); min-width:34px; flex:0 0 auto}
+  .mg-note em{font-style:normal; border-bottom:1px solid rgba(158,63,53,.55)}
+  .mg-note.pick{border-color:#3F6B4C; background:#EAF2E2; box-shadow:inset 0 0 0 1px #3F6B4C}
+  .mg-note.pick::before{content:"伪"; position:absolute; left:6px; top:6px; font-size:11px; color:#fff; background:var(--seal); padding:1px 5px}
+  .mg-note-seal{position:absolute; right:12px; bottom:10px; width:34px; height:34px; border:2px solid rgba(158,63,53,.6); transform:rotate(-8deg); opacity:.7}
+  .mg-price{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:10px 0}
+  .mg-price div{border:1px solid rgba(138,107,50,.3); padding:9px 11px; font-size:12.5px; background:rgba(252,248,236,.7)}
+  .mg-price b{display:block; font-size:16px; color:var(--seal); margin-top:3px; font-family:var(--serif)}
+  /* 戊《校更》：2D 俯视小地图（纯 CSS grid，无 canvas / 无 Three.js） */
+  .mg-map-wrap{display:grid; grid-template-columns:minmax(0,1fr) 140px; gap:14px}
+  @media(max-width:560px){ .mg-map-wrap{grid-template-columns:1fr} }
+  .mg-map{
+    display:grid; gap:2px; padding:9px; background:#121A15;
+    border:2px solid rgba(138,107,50,.55); aspect-ratio:6/5; max-height:46vh;
+  }
+  .mg-cell{
+    position:relative; background:rgba(207,224,198,.10); border:1px solid rgba(207,224,198,.09);
+    display:flex; align-items:center; justify-content:center; font-size:10px; color:rgba(207,224,198,.35);
+  }
+  .mg-cell.wall{background:rgba(23,48,31,.85); border-color:rgba(23,48,31,.9)}
+  .mg-cell.goal{background:rgba(210,172,99,.22); border-color:rgba(210,172,99,.5)}
+  .mg-token{
+    position:absolute; width:62%; height:62%; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:600;
+  }
+  .mg-token.player{background:var(--bright); color:#0A160E; box-shadow:0 0 10px rgba(169,217,139,.8); z-index:2}
+  .mg-token.patrol{background:var(--seal); color:#F3E9D2; box-shadow:0 0 10px rgba(158,63,53,.7); z-index:1}
+  .mg-token.player.hide{background:var(--jade2); color:var(--pale); box-shadow:none}
+  .mg-map-legend{font-size:11.5px; line-height:1.9; color:rgba(43,37,25,.72)}
+  .mg-map-legend .key{display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:5px; vertical-align:-1px}
+  .mg-drum{font-family:var(--serif); font-size:14px; letter-spacing:3px; color:var(--seal); margin:8px 0}
+  .mg-result{border:1px solid rgba(43,72,54,.45); padding:16px 18px; background:rgba(234,242,226,.75); margin-top:12px}
+  .mg-result h3{font-family:var(--serif); font-size:15px; font-weight:500; margin-bottom:8px; letter-spacing:2px; color:#2F5138}
+  .mg-result p{margin:7px 0; font-size:13px; line-height:1.85}
+  .mg-result.fail{border-color:rgba(158,63,53,.5); background:rgba(243,228,222,.8)}
+  .mg-result.fail h3{color:var(--seal)}
+  .mg-kv{display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:rgba(43,37,25,.6); margin:8px 0}
+  .mg-kv b{color:var(--paper-ink)}
+  .mg-shiliao{
+    margin-top:12px; border-left:3px solid var(--seal); padding:9px 12px;
+    background:rgba(247,240,220,.8); font-family:var(--serif); font-size:12px;
+    color:#3E3829; line-height:1.8;
+  }
+  .mg-shiliao .src{color:rgba(96,79,52,.7); font-size:11px; margin-top:5px}
+  .mg-badge{display:inline-block; font-size:10px; padding:1px 6px; margin-right:5px; background:#3F6B4C; color:#F3EEDC}
+  .mg-badge.deb{background:#8A7A3A}
+  .mg-badge.ded{background:#8A5A44}
+  .mg-hint{font-size:11.5px; color:rgba(43,37,25,.55); margin-top:8px}
+  /* 己《拆字》：密文诗笺 + 四字填格 */
+  .mg-poem{
+    font-family:var(--serif); font-size:14px; line-height:2.1; letter-spacing:2px;
+    color:#3B3223; background:linear-gradient(180deg,#EEE7D2,#E4DCC5);
+    border:1px solid rgba(138,107,50,.35); padding:14px 18px 12px; box-shadow:inset 0 0 26px rgba(255,255,255,.35);
+  }
+  .mg-chai-rule{font-size:11.5px; letter-spacing:1px; color:rgba(158,63,53,.85); margin-top:8px; font-family:inherit}
+  .mg-chai-grid{display:flex; gap:10px; margin:12px 0 4px}
+  .mg-chai-cell{
+    width:52px; height:52px; display:flex; align-items:center; justify-content:center;
+    font-family:var(--serif); font-size:22px; color:rgba(43,37,25,.45);
+    border:1px dashed rgba(138,107,50,.45); background:rgba(252,248,236,.7);
+  }
+  .mg-chai-cell.on{
+    border:1px solid rgba(138,107,50,.75); background:#FCF8EC;
+    color:#3B3223; box-shadow:0 0 10px rgba(210,172,99,.45);
+  }
+  .hidden{display:none !important}
+
+  
+  .mg-head h2{font-size:15px;letter-spacing:1px}
+  .mg-grid{grid-template-columns:1fr}
+  .mg-btn{min-height:40px;padding:9px 14px}
+  .mg-status{font-size:11.5px;gap:8px}
+.mg-head .howto{line-height:1.75}
+.mg-head p b{letter-spacing:2px;color:#3F6B4C}
+/* ---------- 预览版面外壳（仅预览用，正式游戏里没有） ---------- */
+.prev-bar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:12px 16px;background:#0a120e;border-bottom:1px solid var(--gold-dim)}
+.prev-bar h1{font:500 17px/1.4 var(--serif);letter-spacing:3px;color:var(--gold-hi);margin:0 12px 0 0}
+.tab{border:1px solid var(--gold-dim);background:transparent;color:var(--paper);
+  padding:8px 16px;font:500 13px var(--serif);letter-spacing:2px;border-radius:2px;cursor:pointer}
+.tab:hover{border-color:var(--gold)}
+.tab.on{background:var(--gold);color:#241c0e;border-color:var(--gold)}
+.prev-note{margin-left:auto;font-size:11.5px;color:rgba(217,211,190,.5)}
+.mg-overlay{position:fixed;inset:0;display:none;align-items:flex-start;justify-content:center;
+  padding:max(16px,3vh) 12px;background:rgba(3,6,5,.86);z-index:20;overflow-y:auto}
+.mg-overlay.show{display:flex}
+.mg-sheet{width:min(860px,100%);background:var(--paper);color:var(--paper-ink);padding:22px 26px 26px;
+  border:1px solid var(--gold-dim);box-shadow:0 24px 70px rgba(0,0,0,.6)}
+@media(max-width:720px){.mg-sheet{padding:18px 16px 20px}.mg-head h2{font-size:15px;letter-spacing:1px}
+  .mg-grid{grid-template-columns:1fr}.mg-btn{min-height:40px}.mg-status{font-size:11.5px}}
+/* 预览页把覆盖层改成静态容器内展示 */
+#stage{padding:16px;max-width:900px;margin:0 auto}
+#stage .mg-overlay{position:static;background:none;padding:0;display:flex;overflow:visible}
+#stage .mg-sheet{width:100%}
+</style>
+</head>
+<body>
+<div class="prev-bar">
+  <h1>小游戏预览 · 北平十四日</h1>
+  <span id="tabs"></span>
+  <span class="prev-note">真实版面与逻辑，可直接点着试手感</span>
+</div>
+<div id="stage"></div>
+<script>
+/* 预览页的最小全局桩：正式游戏里这些由主流程提供 */
+window.BB = { S:{}, mgCalls:0, autopass:null };
+  function mEl(cls, html){
+    var d = document.createElement("div");
+    if(cls) d.className = cls;
+    if(html != null) d.innerHTML = html;
+    return d;
+  }
+
+  function mBtn(label, cls, fn){
+    var b = document.createElement("button");
+    b.className = "mg-btn" + (cls ? " " + cls : "");
+    b.textContent = label;
+    b.addEventListener("click", function(e){
+      if(e && e.stopPropagation) e.stopPropagation();
+      fn();
+    });
+    return b;
+  }
+
+  function showMgLayer(node){
+    if(!mgOverlay){
+      mgOverlay = document.createElement("div");
+      mgOverlay.id = "mgOverlay";
+      mgOverlay.className = "mg-overlay";
+      document.body.appendChild(mgOverlay);
+    }
+    mgOverlay.innerHTML = "";
+    var sheet = mEl("mg-sheet");
+    sheet.appendChild(node);
+    mgOverlay.appendChild(sheet);
+    mgOverlay.classList.add("show");
+  }
+
+  function hideMgLayer(){ if(mgOverlay) mgOverlay.classList.remove("show"); }
+
+  var MINIGAMES = {};
+  window.BB.minigames = MINIGAMES;  // 测试钩子：直接驱动各小游戏 render（如 chai-zi 壳测试）
+
+  /* 线索字典：id → 展示用文本（第 6 日证据卡读它） */
+  var CLUE_INFO = {
+    "spy-fake-yin":          { text:"那青衣人的路引是假的——半印是后补的", tag:"内应" },
+    "spy-waiting":          { text:"他引上期限早过，却仍滞留北平——在等话", tag:"内应" },
+    "spy-suspicious":       { text:"青衣人有问题，但指不出哪里", tag:"软线索" },
+    "storyteller-method":   { text:"瓦子说书人教的三个装病法子，你记住了", tag:"本事" },
+    "storyteller-method-weak": { text:"说书人的话，你只听懂了一半", tag:"本事" },
+    /* 拆字产出的密信正文（docs/31 §8.2；不进 D6 证据卡，直接推动信任/布防选择） */
+    "chai-zhangxin":        { text:"密信正文：张信可托，其母在城", tag:"密信" },
+    "chai-shouming":        { text:"密信正文：按名收之，使自召不来", tag:"密信" },
+    "chai-gua":             { text:"密信正文：瓜熟之时，人在左右", tag:"密信" },
+    "chai-zhangxin-weak":   { text:"那张纸你看得似懂非懂，只记下一半", tag:"软线索" },
+    "chai-shouming-weak":   { text:"那句诗你没拆全，只猜出个大概", tag:"软线索" },
+    "chai-gua-weak":        { text:"最后一张纸没拆全，只记得「瓜熟」两个字", tag:"软线索" },
+    "cao-error":            { text:"奏稿有三处被改写——护卫改护军、八百改八十、七月改十月", tag:"演绎" }
+  };
+
+  /* overrides：可选换文案/换内容（任务 2 复用）。结构由各游戏自定，常见：
+       { head, cards, notes, story, grid, ... }。旧的两个调用点不传第三参，完全兼容。 */
+  function runMinigame(id, cb, overrides){
+    if(window.BB) window.BB.mgCalls++;
+    var ov = overrides || {};
+    if(window.BB && window.BB.autopass){
+      /* autopass 也要按 overrides 换线索 id，别把 D2 的 spy-* 串到复用局去 */
+      var autoClues = ov.autoClues || ["spy-fake-yin","spy-waiting","storyteller-method"];
+      cb({ pass:true, clues:autoClues, exp:0, prep:(ov.autoPrep != null ? ov.autoPrep : 10), storyteller:2 });
+      return;
+    }
+    var spec = MINIGAMES[id];
+    if(!spec || typeof spec.render !== "function"){
+      cb({ pass:false, clues:[], exp:0, prep:0 });
+      return;
+    }
+    var finished = false;
+    showMgLayer(spec.render(function(r){
+      if(finished) return;
+      finished = true;
+      hideMgLayer();
+      cb(r || { pass:false, clues:[], exp:0, prep:0 });
+    }, ov));
+  }
+
+  /* ---------- 甲 ·《验引》（第 2 日） ---------- */
+  var YIN_CARDS = [
+    { id:"height", label:"身长", detail:"这人比你矮半个头。你七尺有余，他站直了也只到你眉骨。",
+      conflict:true, why:"引上写「身长五尺三寸」，差得太远。体貌是路引必填项，不是随便写的。" },
+    { id:"face", label:"年貌", detail:"面色发黄，看着四十出头，须也不多。",
+      conflict:false, why:"引上写「年三十七、面色紫棠」，紫棠本就是深色。路上风霜会让人显老——这条对不上，但你没法证明。" },
+    { id:"hand", label:"手", detail:"虎口和食指内侧一层厚茧，指甲短。",
+      conflict:true, why:"引上写「贩绢为业」。搬绢磨的是掌心，不是虎口——那是握刀的茧。" },
+    { id:"seal", label:"印", detail:"半方印。印色浮在纸面上，边缘字口发糊。",
+      conflict:true, why:"路引是半印勘合，官库存另一半，归程要缴销比对。真印吃进纸里，假印只在纸面——这方印是后补的。" },
+    { id:"date", label:"期限", detail:"引上写「限五月内回」。",
+      conflict:true, why:"今日是建文元年六月廿二。这张引过期一个月了——他早该走了，却没走。" },
+    { id:"baggage", label:"行李", detail:"包袱沉甸甸压得肩头下坠，看着不像只装了十匹绢。",
+      conflict:false, why:"绢是软货，压实了看不出体积。这条对不上，但你没法证明——记上去只会占自己的疏忽余量。" }
+  ];
+
+  MINIGAMES["yan-yin"] = {
+    /* 玩法指示（docs/29 §1，逐字） */
+    howto:"翻卡：点开卡片看细节，逐张核对身长、年貌、手、印、期限这五处。<br>" +
+      "记疑：在「记下矛盾」与「划掉」之间取舍，找出三处对不上的地方；记错或误划真线索各扣一次疏忽余量，扣满两次盘查失败。记错一处，结算降一档。<br>" +
+      "收手：记满三处，点「收手结算」。<br>" +
+      "所得：拿到「假路引」线索——第 6 日指认内应时多一张硬证据；记到四处还能拿到「滞留待命」。",
+    render: function(done, ov){
+      ov = ov || {};
+      var wrap = mEl();
+      wrap.appendChild(mEl("mg-head",
+        "<h2>甲 ·《验引》｜巷口盘查</h2><p>" +
+        (ov.head || ("<b>玩法指示</b><br>" + MINIGAMES["yan-yin"].howto)) + "</p>"));
+
+      var st = { found:0, wrong:0, chances:2, retried:false };
+      var grid = mEl("mg-grid");
+
+      var yin = mEl("mg-yin");
+      yin.innerHTML =
+        '<div class="mg-yin-row"><span class="mg-yin-k">籍贯</span><span class="mg-yin-v">虹县 十四都 王二</span></div>' +
+        '<div class="mg-yin-row"><span class="mg-yin-k">年</span><span class="mg-yin-v">三十七</span></div>' +
+        '<div class="mg-yin-row"><span class="mg-yin-k">身长</span><span class="mg-yin-v"><em>五尺三寸</em></span></div>' +
+        '<div class="mg-yin-row"><span class="mg-yin-k">面色</span><span class="mg-yin-v">紫棠 · 微须</span></div>' +
+        '<div class="mg-yin-row"><span class="mg-yin-k">执业</span><span class="mg-yin-v"><em>贩绢为业</em></span></div>' +
+        '<div class="mg-yin-row"><span class="mg-yin-k">去处</span><span class="mg-yin-v">往北平府</span></div>' +
+        '<div class="mg-yin-row"><span class="mg-yin-k">期限</span><span class="mg-yin-v"><em>限五月内回</em></span></div>' +
+        '<div class="mg-yin-row"><span class="mg-yin-k">行李</span><span class="mg-yin-v">绢十匹</span></div>' +
+        '<div class="mg-seal"><span>北平府印</span></div>' +
+        '<div class="mg-seal-note">（半印）</div>';
+      grid.appendChild(yin);
+
+      var cardsEl = mEl("mg-cards");
+      var rightCol = mEl();
+      rightCol.appendChild(cardsEl);
+      grid.appendChild(rightCol);
+
+      var statusEl = mEl("mg-status");
+      var resultEl = mEl("");
+
+      function update(){
+        statusEl.innerHTML =
+          "已记 <b>" + st.found + "</b> 处矛盾　·　疏忽余量 <b>" + st.chances + "</b> 次" +
+          "<span style='font-size:11px;color:#8A8578'>（记错、或误划一条真线索，都占一次）</span>";
+        if(st.found >= 3 && !statusEl.querySelector(".settle")){
+          var s = mBtn("收手结算 · 已记 " + st.found + " 处", "primary", function(){ settle(st.found); });
+          s.className += " settle";
+          statusEl.appendChild(s);
+        }
+      }
+
+      function judge(card, c){
+        if(card.classList.contains("marked") || card.classList.contains("bad") || card.classList.contains("off")) return;
+        card.classList.remove("open");
+        var tag = card.querySelector(".mg-card-tag");
+        if(c.conflict){
+          card.classList.add("marked");
+          tag.textContent = "已记矛盾";
+          st.found++;
+        } else {
+          card.classList.add("bad");
+          tag.textContent = "对不上，但没法证明";
+          st.wrong++;
+          st.chances--;
+          card.querySelector(".mg-card-body").appendChild(
+            mEl("", "<span style='color:#B96A62;display:block;margin-top:6px'>" + c.why + "</span>"));
+        }
+        if(st.chances <= 0 && st.found < 3) return fail();
+        update();
+      }
+
+      function skip(card, c){
+        if(card.classList.contains("marked") || card.classList.contains("bad") || card.classList.contains("off")) return;
+        card.classList.remove("open");
+        card.classList.add("off");
+        var tag = card.querySelector(".mg-card-tag");
+        if(c.conflict){
+          tag.textContent = "划掉了——本是对的";
+          st.wrong++;
+          st.chances--;
+          if(st.chances <= 0 && st.found < 3) return fail();
+        } else {
+          tag.textContent = "划掉，对的";
+        }
+        update();
+      }
+
+      YIN_CARDS.forEach(function(c){
+        var card = mEl("mg-card");
+        card.innerHTML =
+          '<div class="mg-card-hd"><span class="mg-card-name">' + c.label + '</span>' +
+          '<span class="mg-card-tag">未验</span></div>' +
+          '<div class="mg-card-body">' + c.detail + '<div class="mg-btnrow"></div></div>';
+        var row = card.querySelector(".mg-btnrow");
+        row.appendChild(mBtn("记下矛盾", "primary", function(){ judge(card, c); }));
+        row.appendChild(mBtn("划掉", "ghost", function(){ skip(card, c); }));
+        card.addEventListener("click", function(){
+          if(card.classList.contains("marked") || card.classList.contains("bad") || card.classList.contains("off")) return;
+          var wasOpen = card.classList.contains("open");
+          Array.prototype.forEach.call(cardsEl.children, function(x){ x.classList.remove("open"); });
+          if(!wasOpen) card.classList.add("open");
+        });
+        cardsEl.appendChild(card);
+      });
+
+      wrap.appendChild(grid);
+      wrap.appendChild(statusEl);
+      wrap.appendChild(resultEl);
+
+      function fail(){
+        if(!st.retried) return showRetry();
+        settle(0);
+      }
+
+      function showRetry(){
+        resultEl.innerHTML = "";
+        var box = mEl("mg-result fail");
+        box.appendChild(mEl("", "<h3>盘查失败</h3>"));
+        box.appendChild(mEl("", "<p>你连错两处，张玉的手已经按在刀上了。那人反倒笑了：「王驾查得仔细。」</p>" +
+          "<p>你只能说：「滚。」他走了。你什么也没查出来，只知道——他在看你。</p>"));
+        var row = mEl("mg-btnrow");
+        row.appendChild(mBtn("再查一遍（暴露度 +5）", "primary", function(){
+          st.retried = true; st.chances = 2; st.wrong = 0;
+          Array.prototype.forEach.call(cardsEl.children, function(x){
+            x.className = "mg-card";
+            x.querySelector(".mg-card-tag").textContent = "未验";
+          });
+          resultEl.innerHTML = "";
+          var s = statusEl.querySelector(".settle"); if(s) s.remove();
+          update();
+        }));
+        row.appendChild(mBtn("不查了，走", "ghost", function(){ settle(0); }));
+        box.appendChild(row);
+        resultEl.appendChild(box);
+      }
+
+      function settle(found){
+        var pass = found >= 3;
+        resultEl.innerHTML = "";
+        var box = mEl("mg-result" + (pass ? "" : " fail"));
+        box.appendChild(mEl("", "<h3>" + (pass ? "你查出了他的底" : "这一趟白查") + "</h3>"));
+
+        var res;
+        if(pass){
+          /* 平衡修复（方案 1+2）：记错一处则从「两卡 +15」降到「一卡 +10」 */
+          var eff = (found >= 4 && st.wrong === 0) ? 4 : 3;
+          var linesHtml;
+          if(ov.result){ linesHtml = ov.result; }
+          else {
+            var lines = [];
+            lines.push("▲ 那半方印是浮在纸上的。真印吃进纸里，假印只在纸面。");
+            lines.push("【朱棣｜燕王】印是后补的。官库里那半方，对不上。");
+            if(eff === 4){
+              lines.push("▲ 引上写「限五月内回」。今日六月廿二。他早该走了。");
+              lines.push("【朱棣｜燕王】不走的探子，是在等话。");
+            }
+            lines.push("▲ 你忽然明白：他不是来看你疯的。他是来等你「不疯」的。");
+            linesHtml = lines.join("<br>");
+          }
+          box.appendChild(mEl("", "<p>" + linesHtml + "</p>"));
+          res = {
+            pass:true,
+            clues: eff === 4 ? ["spy-fake-yin","spy-waiting"] : ["spy-fake-yin"],
+            exp: st.retried ? 5 : 0,
+            prep: eff === 4 ? (st.retried ? 13 : 15) : (st.retried ? 8 : 10)
+          };
+          box.appendChild(mEl("mg-kv",
+            "<span>线索 <b>" + (ov.clueText || (eff === 4 ? "假路引 ＋ 滞留待命" : "假路引")) + "</b></span>" +
+            "<span>准备度 <b>+" + res.prep + "</b></span>" +
+            "<span>暴露度 <b>+" + res.exp + "</b></span>" +
+            "<span>第 6 日证据卡 <b>＋" + (eff === 4 ? 2 : 1) + "</b></span>"));
+        } else {
+          box.appendChild(mEl("", "<p>你只知道这人不对，却指不出哪里不对。<br>没有凭据的怀疑，在自己人面前说不出口。</p>"));
+          res = { pass:false, clues:["spy-suspicious"], exp:12, prep:3 };
+          box.appendChild(mEl("mg-kv",
+            "<span>线索 <b>软（此人有问题）</b></span>" +
+            "<span>暴露度 <b>+12</b></span>"));
+        }
+
+        box.appendChild(mEl("mg-shiliao",
+          '<span class="mg-badge">史实</span>凡军民出百里之外不给引者，军以逃军论，民以私度关津论。无文引私度关津者，杖八十。' +
+          '<div class="src">——《大明律·兵律·关津》</div>' +
+          '<div style="margin-top:9px"><span class="mg-badge">史实</span>路引由本人所在地官衙具写，填明籍贯、年龄、职业、身高、相貌、路线与旅行目的；采用半印勘合，引上一半印，官府存档一半印，归程缴销比对。</div>' +
+          '<div class="src">——明代路引制度通行记载</div>' +
+          '<div style="margin-top:9px"><span class="mg-badge deb">争议</span>体貌项细到「无须／微须、方面／瓜子面、白／黑／紫棠色」的格式出自万历年间吕坤《实政录》，不能直接当作建文实况，本作据其合理还原。</div>' +
+          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>「印是后补的」这一具体判断为合理演绎，非史料记载。</div>'));
+
+        var row = mEl("mg-btnrow");
+        row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
+        box.appendChild(row);
+        resultEl.appendChild(box);
+      }
+
+      update();
+      return wrap;
+    }
+  };
+
+  /* ---------- 丁 ·《听书》（第 3 日） ---------- */
+  var STORY = [
+    { t:"话说前朝有位公爷，得罪了上头，眼看就要拿他。", key:false },
+    { t:"他没跑。跑了就是认了。", key:false },
+    { t:"他病了。病要病得像——先得把自个儿信了。", key:true,
+      why:"这话不像说书。说书人讲情节，不教法子。" },
+    { t:"家里请了三个郎中，都瞧不出所以然。", key:false },
+    { t:"疯子不怕人看，怕的是没人看。没人看的时候，你得记着自个儿在演。", key:true,
+      why:"他点破了「演」这个字。台下没有疯子，只有一个装疯的人听得懂。" },
+    { t:"后来那公爷在街上抢了个馍，被人按在地上打了半死。", key:false },
+    { t:"打完了，他躺在地上笑。", key:false },
+    { t:"最要紧的一句：别在同一个地方疯两回。", key:true,
+      why:"这不是故事里的话。这是叮嘱。" },
+    { t:"那公爷后来怎么着了？书里没写。", key:false },
+    { t:"今日就到这儿。客官赏两个钱。", key:false }
+  ];
+
+  MINIGAMES["ting-shu"] = {
+    /* 玩法指示（docs/29 §2，逐字） */
+    howto:"往下听：点「继续」逐句听，共十句。<br>" +
+      "记句：听到不对劲的话，点句末圆点记下，再点一次取消。<br>" +
+      "回想：听完点「回想一下」；记对三句才算听懂，记错两句以上会涨暴露。<br>" +
+      "所得：拿到「说书人的法子」——往后几日同样的疯能少露破绽；听懂三句，第 8 日还有一种更稳的演法。",
+    render: function(done, ov){
+      ov = ov || {};
+      var wrap = mEl();
+      wrap.appendChild(mEl("mg-head",
+        "<h2>丁 ·《听书》｜瓦子勾栏</h2><p>" +
+        (ov.head || ("<b>玩法指示</b><br>" + MINIGAMES["ting-shu"].howto)) + "</p>"));
+
+      var st = { idx:0, marks:{}, retried:false };
+      var box = mEl("mg-box");
+      var foot = mEl("mg-status");
+      var resultEl = mEl("");
+
+      var counter = document.createElement("span");
+      counter.innerHTML = "第 <b>0</b> / 10 句";
+      foot.appendChild(counter);
+      var nextBtn = mBtn("继续 ▸", "primary", step);
+      foot.appendChild(nextBtn);
+
+      wrap.appendChild(box);
+      wrap.appendChild(foot);
+      wrap.appendChild(mEl("mg-hint", "点圆点＝记下这句；再点一次取消。"));
+      wrap.appendChild(resultEl);
+
+      function step(){
+        if(st.idx >= STORY.length) return settle();
+        var idx = st.idx;                 /* 必须快照：点击回调晚于递增，用 st.idx 会记到下一句 */
+        var line = STORY[idx];
+        var row = mEl("mg-line");
+        var dot = document.createElement("span");
+        dot.className = "mg-dot";
+        dot.title = "记下这句";
+        dot.addEventListener("click", function(e){
+          if(e && e.stopPropagation) e.stopPropagation();
+          if(st.marks[idx]){ delete st.marks[idx]; dot.classList.remove("on"); }
+          else { st.marks[idx] = true; dot.classList.add("on"); }
+        });
+        row.appendChild(dot);
+        row.appendChild(mEl("mg-txt", line.t));
+        box.appendChild(row);
+        box.scrollTop = box.scrollHeight;
+        st.idx++;
+        counter.querySelector("b").textContent = st.idx;
+        if(st.idx >= STORY.length) nextBtn.textContent = "听完了，回想一下";
+      }
+
+      function settle(){
+        nextBtn.style.display = "none";
+        var right = 0, wrong = 0;
+        Object.keys(st.marks).forEach(function(k){
+          if(STORY[k].key) right++; else wrong++;
+        });
+
+        resultEl.innerHTML = "";
+        var full = right >= 3, part = right === 2;
+        var box2 = mEl("mg-result" + (full || part ? "" : " fail"));
+        box2.appendChild(mEl("", "<h3>" + (full ? "你听懂了" : part ? "听懂了一半" : "白听一场") + "</h3>"));
+
+        if(full){
+          box2.appendChild(mEl("", "<p>" +
+            "▲ 「别在同一个地方疯两回。」<br>" +
+            "▲ 他说这句时，眼睛扫过台下。扫到你身上，停了一停。又走了。" +
+            "</p>"));
+        } else if(part){
+          box2.appendChild(mEl("", "<p>你抓到了两句，但第三句滑过去了。<br>回去的路上你一直想，想不起来是哪一句。</p>"));
+        } else {
+          box2.appendChild(mEl("", "<p>你只听了个热闹。台上那人收钱时看了你一眼，什么也没说。</p>"));
+        }
+
+        var res = {
+          pass: full || part,
+          clues: full ? ["storyteller-method"] : part ? ["storyteller-method-weak"] : [],
+          exp: (wrong >= 2 ? 8 : 0) + (st.retried ? 3 : 0),
+          prep: full ? 12 : part ? 6 : 0,
+          storyteller: full ? 2 : part ? 1 : 0
+        };
+
+        box2.appendChild(mEl("mg-kv",
+          "<span>记对 <b>" + right + "</b> 句</span>" +
+          "<span>记错 <b>" + wrong + "</b> 句</span>" +
+          "<span>准备度 <b>+" + res.prep + "</b></span>" +
+          "<span>暴露度 <b>+" + res.exp + "</b></span>" +
+          "<span>解锁 <b>" + (full ? "按说书人说的演" : part ? "弱化版" : "—") + "</b></span>"));
+
+        if(full || part){
+          box2.appendChild(mEl("", "<p style='color:#3F6866'>※ " +
+            (ov.clueText || "往后几日的表演选项新增「按说书人说的演」：同样的疯，露得少些。") + "</p>"));
+        }
+
+        box2.appendChild(mEl("mg-shiliao",
+          '<span class="mg-badge">史实</span>明初市井有「说话」一门，说书人以讲史、平话为业，多在瓦子勾栏演出。洪武年间北平为军卫重镇，元大都遗留的瓦子仍在。' +
+          '<div class="src">——明初市井与北平城市形态通行记载</div>' +
+          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>说书人借前朝旧事教人避祸、且所教内容恰好对应本作核心机制，为设计演绎。</div>'));
+
+        var row = mEl("mg-btnrow");
+        if(!(full || part) && !st.retried){
+          row.appendChild(mBtn("再听一遍（暴露度 +3）", "", function(){
+            st.retried = true; st.idx = 0; st.marks = {};
+            box.innerHTML = ""; resultEl.innerHTML = "";
+            nextBtn.style.display = ""; nextBtn.textContent = "继续 ▸";
+            counter.querySelector("b").textContent = 0;
+            step();
+          }));
+        }
+        row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
+        box2.appendChild(row);
+        resultEl.appendChild(box2);
+      }
+
+      step();
+      return wrap;
+    }
+  };
+
+  /* ---------- 丙 ·《辨钞》（宝钞辨伪 + 折价换米，docs/09 §三丙） ----------
+     可被 overrides 换文案/换钞/换价：{ head, notes, price, options, hardClue, softClue }。
+     四张钞看押印・字号・帘纹・墨色挑伪；再算「票面一贯 ≠ 实值一贯」的折价。 */
+  var CHAO_NOTES = [
+    { id:"n1", face:"一贯", seal:"押印吃进纸里，字口清楚", no:"_NO 1408-221", fiber:"桑皮纸，帘纹三指一道", ink:"墨色沉，背不透", fake:false,
+      why:"真钞：官印吃纸、字号连号、桑皮帘纹、墨不透背。" },
+    { id:"n2", face:"一贯", seal:"押印浮在纸面，边缘发糊", no:"_NO 1408-223", fiber:"竹纸，无帘纹", ink:"墨色灰，背面透字", fake:true,
+      why:"伪钞：印是后描的（浮在纸面），纸也不是桑皮。" },
+    { id:"n3", face:"一贯", seal:"押印吃进纸里，字口清楚", no:"_NO 1408-222", fiber:"桑皮纸，帘纹三指一道", ink:"墨色沉，背不透", fake:false,
+      why:"真钞：与前后两张连号，四样都对。" },
+    { id:"n4", face:"一贯", seal:"押印浮在纸面，边缘发糊", no:"_NO 1408-999", fiber:"桑皮纸，帘纹三指一道", ink:"墨色沉，背不透", fake:true,
+      why:"伪钞：字号跳到 999，不在连号里——印和号对不上。" }
+  ];
+  var CHAO_PRICE = { face:20, noteWorth:300, ricePrice:600, unit:"斗",
+    text:"玉一块，当铺只肯按票面二十贯钞算。可如今民间折价：一贯钞只当三百文使；米一斗，要六百文。",
+    trap:"票面二十贯 ≠ 能换二十斗。先折成钱，再换成米。" };
+
+  MINIGAMES["bian-chao"] = {
+    /* 玩法指示（docs/29 §6，逐字） */
+    howto:"翻钞：当铺柜上摊开四张宝钞，逐张看押印、字号、桑皮纸的帘纹与墨色。<br>" +
+      "辨伪：找出印色发浮、字号对不上的那一两张，点标记。<br>" +
+      "折价：照当日「钞—钱—米」三行时价算这块玉换几斗米，记住票面一贯不等于实值一贯。<br>" +
+      "所得：拿到「钞的字号出自布政司某吏之手」——顺着银钱流向找到替朝廷递话的人。",
+    render: function(done, ov){
+      ov = ov || {};
+      var notes  = ov.notes || CHAO_NOTES;
+      var price  = ov.price || CHAO_PRICE;
+      var picked = {};
+      var wrap = mEl();
+      wrap.appendChild(mEl("mg-head", ov.head ||
+        "<h2>丙 ·《辨钞》｜当铺柜台</h2><p><b>玩法指示</b><br>" + MINIGAMES["bian-chao"].howto + "</p>"));
+
+      var stage = mEl("mg-notes");
+      notes.forEach(function(n){
+        var card = mEl("mg-note");
+        card.innerHTML =
+          '<div class="mg-note-row"><span class="mg-note-k">面额</span><span>' + n.face + '</span></div>' +
+          '<div class="mg-note-row"><span class="mg-note-k">押印</span><span>' + n.seal + '</span></div>' +
+          '<div class="mg-note-row"><span class="mg-note-k">字号</span><span>' + n.no + '</span></div>' +
+          '<div class="mg-note-row"><span class="mg-note-k">纸</span><span>' + n.fiber + '</span></div>' +
+          '<div class="mg-note-row"><span class="mg-note-k">墨</span><span>' + n.ink + '</span></div>' +
+          '<div class="mg-note-seal"></div>';
+        card.addEventListener("click", function(){
+          if(picked[n.id]){ delete picked[n.id]; card.classList.remove("pick"); }
+          else { picked[n.id] = true; card.classList.add("pick"); }
+        });
+        stage.appendChild(card);
+      });
+      wrap.appendChild(stage);
+
+      var status = mEl("mg-status");
+      var resultEl = mEl("");
+      var toPriceBtn = mBtn("认完伪钞，去折价 ▸", "primary", toPrice);
+      status.appendChild(toPriceBtn);
+      wrap.appendChild(status);
+      wrap.appendChild(resultEl);
+
+      function toPrice(){
+        status.innerHTML = "";
+        var rightFake = notes.filter(function(n){ return !!picked[n.id] === !!n.fake; }).length;
+        wrap.appendChild(mEl("mg-head",
+          "<h2>折价 · 一贯到底值多少</h2><p>" + price.text + "</p>" +
+          "<p style='color:#8A5A44'>" + price.trap + "</p>"));
+        wrap.appendChild(mEl("mg-price",
+          "<div>钞 · 票面<b>" + price.face + " 贯</b></div>" +
+          "<div>民间折价<b>1 贯 = " + price.noteWorth + " 文</b></div>" +
+          "<div>米价<b>1 " + price.unit + " = " + price.ricePrice + " 文</b></div>"));
+        var answer = Math.round(price.face * price.noteWorth / price.ricePrice);
+        var opts = ov.options || [price.face, Math.round(answer/2), answer, answer*2];
+        var pick = mEl("mg-btnrow");
+        opts.forEach(function(v){
+          pick.appendChild(mBtn(v + " " + price.unit, "", function(){ settle(rightFake, v === answer, answer); }));
+        });
+        wrap.appendChild(pick);
+      }
+
+      function settle(fakeRight, moneyRight, answer){
+        status.style.display = "none";
+        resultEl.innerHTML = "";
+        var both = fakeRight === notes.length && moneyRight;
+        var fakeOnly = fakeRight === notes.length && !moneyRight;
+        var box = mEl("mg-result" + (both || fakeOnly ? "" : " fail"));
+        var res;
+        if(both){
+          box.appendChild(mEl("", "<h3>钱是从官面上出来的</h3>" +
+            "<p>▲ 你指着第二张：「押印浮在纸上，印是后描的。」又指着第四张：「字号跳到 999，不在连号里。」<br>" +
+            "掌柜脸一白。这两张伪钞的字号，出自布政司某吏之手——顺着钱，就能找到递话的人。<br>" +
+            "「玉换 " + answer + " " + price.unit + "。」你把算盘一推。掌柜没敢还价。</p>"));
+          res = { pass:true, clues:[ov.hardClue || "chao-serial"], exp:0, prep:14 };
+        } else if(fakeOnly){
+          box.appendChild(mEl("", "<h3>钞看清了，账算错了</h3><p>伪钞挑对了，可折价算岔了。你只知道这钱来得蹊跷，说不出是谁的。</p>"));
+          res = { pass:true, clues:[ov.softClue || "chao-official"], exp:4, prep:8 };
+        } else {
+          box.appendChild(mEl("", "<h3>掌柜替你办了</h3><p>你没挑出来。掌柜笑笑，替你把玉收了——抽三成。钱是拿到了，可来路你一无所知。</p>"));
+          res = { pass:false, clues:[], exp:8, prep:3 };
+        }
+        box.appendChild(mEl("mg-kv",
+          "<span>辨钞 <b>" + fakeRight + " / " + notes.length + "</b></span>" +
+          "<span>折价 <b>" + (moneyRight ? "对" : "错") + "</b></span>" +
+          "<span>准备度 <b>+" + res.prep + "</b></span>" +
+          "<span>暴露度 <b>+" + res.exp + "</b></span>"));
+        if(ov.clueText && (both || fakeOnly)){
+          box.appendChild(mEl("", "<p style='color:#3F6866'>※ " + ov.clueText + "</p>"));
+        }
+        box.appendChild(mEl("mg-shiliao",
+          '<span class="mg-badge">史实</span>大明宝钞始造于洪武八年，禁金银交易；只发不收、无准备金，至建文年间已大幅贬值，民间折价行使。' +
+          '<div class="src">——宝钞制度通行记载</div>' +
+          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>本局折价率（三百文／贯）、米价（六百文／斗）与「字号出自布政司某吏」均为游戏设定，非史料定值。</div>'));
+        var row = mEl("mg-btnrow");
+        row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
+        box.appendChild(row);
+        resultEl.appendChild(box);
+      }
+      return wrap;
+    }
+  };
+
+  /* ---------- 戊 ·《校更》（2D 俯视小地图 + 巡夜 + 走/停/躲，docs/09 §三戊） ----------
+     美术总监 docs/32 §3 推荐 2D，先跑机制：纯 CSS grid，玩家点 + 巡夜点按鼓点移动。
+     可被 overrides 换地图/巡夜路线/文案：{ head, rows, cols, start, goal, patrols, maxBeats, hardClue }。 */
+  var GENG_LANES = [
+    { id:"back", label:"后巷", sub:"巡夜隔一鼓才过，路短｜推荐",
+      rows:4, cols:6, start:[3,0], goal:[0,5], maxBeats:12,
+      patrols:[ { row:3, xs:[2,3,4,5,4,3,2,1] }, { row:1, xs:[3,2,1,0,1,2,3,4] } ] },
+    { id:"street", label:"大街", sub:"灯多，但巡夜每鼓都过｜更快也更险",
+      rows:4, cols:6, start:[3,0], goal:[0,5], maxBeats:9,
+      patrols:[ { row:3, xs:[1,2,3,4,5,4] }, { row:2, xs:[4,3,2,1,0,1] }, { row:1, xs:[2,3,4,5,4,3] } ] },
+    { id:"ditch", label:"沟沿儿", sub:"巡夜最少，绕远｜安稳",
+      rows:4, cols:6, start:[3,0], goal:[0,5], maxBeats:16,
+      patrols:[ { row:2, xs:[4,4,5,5,4,4,3,3] } ] }
+  ];
+  var GENG_NAMES = ["一更","二更","三更","四更","五更"];
+
+  MINIGAMES["xiao-geng"] = {
+    /* 玩法指示（docs/29 §7，逐字） */
+    howto:"听更：听梆子响几下，推出现在是几更几点。<br>" +
+      "看巷：在俯视小地图上认出自己的位置、更夫的位置和每条巷的巡夜时辰。<br>" +
+      "走停：选一条能避开的路线，逐段用「走／停／躲」控速度，别撞上巡夜。<br>" +
+      "所得：拿到「昨夜三更某宅后门有人出入」——这条硬线索直接进第 6 日证据卡，指认内应不用猜。",
+    render: function(done, ov){
+      ov = ov || {};
+      var lane = ov.lane || GENG_LANES[0];
+      var rows = ov.rows || lane.rows, cols = ov.cols || lane.cols;
+      var goalR = (ov.goal || lane.goal)[0], goalC = (ov.goal || lane.goal)[1];
+      var patrols = ov.patrols || lane.patrols;
+      var maxBeats = ov.maxBeats || lane.maxBeats;
+      var st = { beat:0, r:(ov.start || lane.start)[0], c:(ov.start || lane.start)[1], hidden:false };
+
+      var wrap = mEl();
+      wrap.appendChild(mEl("mg-head", ov.head ||
+        "<h2>戊 ·《校更》｜宵禁穿巷</h2><p><b>玩法指示</b><br>" + MINIGAMES["xiao-geng"].howto + "</p>"));
+
+      var drum = mEl("mg-drum");
+      var gridWrap = mEl("mg-map-wrap");
+      var map = mEl("mg-map");
+      map.style.gridTemplateColumns = "repeat(" + cols + ", 1fr)";
+      map.style.gridTemplateRows = "repeat(" + rows + ", 1fr)";
+      gridWrap.appendChild(map);
+      var legend = mEl("mg-map-legend");
+      legend.innerHTML =
+        "<span class='key' style='background:#A9D98B'></span>你（王爷）<br>" +
+        "<span class='key' style='background:#9E3F35'></span>巡夜<br>" +
+        "<span class='key' style='background:#D2AC63'></span>要去的后门<br><br>" +
+        "走＝向目标挪一格<br>停＝原地等一鼓<br>躲＝原地藏一鼓（巡夜看不见）<br><br>" +
+        '更鼓：<b class="mg-geng">一更</b>';
+      gridWrap.appendChild(legend);
+      wrap.appendChild(drum);
+      wrap.appendChild(gridWrap);
+
+      var ctrl = mEl("mg-btnrow");
+      var resultEl = mEl("");
+      var stepBtns = [];
+      [["走","primary"],["停",""],["躲","ghost"]].forEach(function(p){
+        var b = mBtn(p[0], p[1], function(){ step(p[0]); });
+        stepBtns.push(b); ctrl.appendChild(b);
+      });
+      wrap.appendChild(ctrl);
+      wrap.appendChild(resultEl);
+
+      function patrolPos(p){
+        var xs = p.xs, x = xs[st.beat % xs.length];
+        return { r:p.row, c:x };
+      }
+
+      function draw(){
+        map.innerHTML = "";
+        var occupied = {};
+        patrols.forEach(function(p){
+          var q = patrolPos(p); occupied[q.r + "," + q.c] = true;
+        });
+        for(var r = 0; r < rows; r++){
+          for(var c = 0; c < cols; c++){
+            var cell = mEl("mg-cell" + (r === goalR && c === goalC ? " goal" : ""));
+            cell.style.gridRow = String(r + 1);
+            cell.style.gridColumn = String(c + 1);
+            if(occupied[r + "," + c]) cell.appendChild(mEl("mg-token patrol", "更"));
+            map.appendChild(cell);
+          }
+        }
+        var self = mEl("mg-token player" + (st.hidden ? " hide" : ""), st.hidden ? "藏" : "王");
+        // 直接把玩家令牌放进目标格：按 grid 坐标找到对应 cell
+        var target = null;
+        for(var i = 0; i < map.children.length; i++){
+          var ch = map.children[i];
+          if(ch.style.gridRow === String(st.r + 1) && ch.style.gridColumn === String(st.c + 1)){ target = ch; break; }
+        }
+        (target || map).appendChild(self);
+        legend.querySelector(".mg-geng").textContent = GENG_NAMES[Math.floor(st.beat / 3) % GENG_NAMES.length];
+        drum.textContent = "梆 —— " + GENG_NAMES[Math.floor(st.beat / 3) % GENG_NAMES.length] +
+          " · 第 " + (st.beat + 1) + " 鼓 / 上限 " + maxBeats;
+      }
+
+      function step(action){
+        var caught = false;
+        if(action === "走"){
+          if(st.c < goalC) st.c++;
+          else if(st.r > goalR) st.r--;
+          st.hidden = false;
+        } else if(action === "停"){
+          st.hidden = false;
+        } else {
+          st.hidden = true;
+        }
+        st.beat++;
+        patrols.forEach(function(p){
+          var q = patrolPos(p);
+          if(!st.hidden && q.r === st.r && q.c === st.c) caught = true;
+        });
+        draw();
+        if(caught){ return settle(false, "巡夜的灯笼照在你脸上。「王爷，宵禁后还在外头？」——暴露了。"); }
+        if(st.r === goalR && st.c === goalC){ return settle(true, "你贴着墙摸到后门。三更，有人从这门里出来，又进去——你看清了是谁的鞋。"); }
+        if(st.beat >= maxBeats){ return settle(false, "梆子敲到头，天边泛白。你没摸到后门，只能原路退回。"); }
+      }
+
+      function settle(ok, msg){
+        stepBtns.forEach(function(b){ b.style.display = "none"; });
+        resultEl.innerHTML = "";
+        var box = mEl("mg-result" + (ok ? "" : " fail"));
+        box.appendChild(mEl("", "<h3>" + (ok ? "摸到了后门" : "这一趟没成") + "</h3><p>" + msg + "</p>"));
+        var res = ok
+          ? { pass:true, clues:[ov.hardClue || "night-gate"], exp:0, prep:12 }
+          : { pass:false, clues:[], exp:25, prep:0 };
+        box.appendChild(mEl("mg-kv",
+          "<span>用鼓 <b>" + st.beat + " / " + maxBeats + "</b></span>" +
+          "<span>准备度 <b>+" + res.prep + "</b></span>" +
+          "<span>暴露度 <b>+" + res.exp + "</b></span>"));
+        if(ok && ov.clueText){
+          box.appendChild(mEl("", "<p style='color:#3F6866'>※ " + ov.clueText + "</p>"));
+        }
+        box.appendChild(mEl("mg-shiliao",
+          '<span class="mg-badge">史实</span>明代城市行宵禁，设更夫、钟鼓楼报时，北平有鼓楼。' +
+          '<div class="src">——明代城市制度通行记载</div>' +
+          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>巷路、巡夜时辰与「后门三更有人出入」为设计演绎；本局用 2D 俯视图呈现玩家位置，不采用实时战斗。</div>'));
+        var row = mEl("mg-btnrow");
+        row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
+        box.appendChild(row);
+        resultEl.appendChild(box);
+      }
+
+      draw();
+      return wrap;
+    }
+  };
+
+  /* ---------- 己 ·《拆字》｜密信拆字（docs/31 §8 / docs/09 §己） ----------
+     机制壳四步：拆信（展示密文）→ 取字（藏头/离合/反切点选正确字序）→ 填格（四字填齐）→ 结算。
+     D8/D11/D13 复用换文案（docs/31 §8.2，经 maybeTriggerMg 注入 ov.scene/ov.head/ov.result/ov.clueText）。
+     结算（docs/09 §5.2）：跳过 exp+8 无线索；玩砸（取错≥2 字）exp+12 拿软线索；玩通拿硬线索。
+     同一封密信不重玩：门禁读 S.clues 里该次正文 id（见 maybeTriggerMg）。 */
+  var CHAI_SCENES = {
+    d8: {
+      bodyId:"chai-zhangxin", weakId:"chai-zhangxin-weak",
+      body:"张信可托，其母在城",
+      rule:"藏头 · 取每句第一字",
+      poem:["张弓昨夜射檐瓦，","信步谁来叩角门。","可疑之人车帏里，","托身有母在城中。"],
+      slots:[
+        { hint:"第一句藏什么字？", opts:["帐","张","涨","账"], ans:1 },
+        { hint:"第二句藏什么字？", opts:["信","言","仕","仁"], ans:0 },
+        { hint:"第三句藏什么字？", opts:["河","何","可","柯"], ans:2 },
+        { hint:"第四句藏什么字？", opts:["拖","施","扛","托"], ans:3 }
+      ],
+      head:"拆信：和尚递来一张纸，说看不懂就当没收到。<br>取字：四句七言，按藏头取每句第一字。<br>填格：把解出的四字填进格子。<br>所得：拿到『张信可托，其母在城』——今夜那辆妇人车，可以信。",
+      result:"四字归位，纸上那句话开了：「张信可托，其母在城」。今夜那辆妇人车，可以信。",
+      clueText:"张信可托，其母在城——今夜那辆妇人车，可以信"
+    },
+    d11: {
+      bodyId:"chai-shouming", weakId:"chai-shouming-weak",
+      body:"按名收之，使自召不来",
+      rule:"离合 · 取每字半边，合成一字",
+      poem:["诏纸三更渡卢沟，","名姓一一行上头。","收绳且从门内起，","之字回车使自谋。"],
+      slots:[
+        { hint:"扌 ＋ 安，合为一字", opts:["折","按","插","携"], ans:1 },
+        { hint:"夕 ＋ 口，合为一字", opts:["名","岁","多","够"], ans:0 },
+        { hint:"丩 ＋ 攵，合为一字", opts:["收","改","效","救"], ans:0 },
+        { hint:"「乏」去其撇，是何字？", opts:["之","乏","三","芝"], ans:0 }
+      ],
+      head:"拆信：名单还没到，和尚先递来一句诗。<br>取字：按离合拆字，取每字半边。<br>填格：四字填齐，正文自开。<br>所得：拿到『按名收之，使自召不来』——照名单捆人，反让来使自己去请昺、贵。",
+      result:"四字填齐，正文自开：「按名收之，使自召不来」。照名单捆人，反让来使自己去请昺、贵。",
+      clueText:"按名收之，使自召不来——照名单捆人，反让来使自己去请昺、贵"
+    },
+    d13: {
+      bodyId:"chai-gua", weakId:"chai-gua-weak",
+      body:"瓜熟之时，人在左右",
+      rule:"反切 · 上字取声母，下字取韵母",
+      poem:["羽檄昨夜绕城飞，","檐上三箭尾未衰。","切韵老人传口诀，","瓜熟蒂落自有期。"],
+      slots:[
+        { hint:"古华切 —— 何字？", opts:["瓜","孤","呱","挂"], ans:0 },
+        { hint:"殊六切 —— 何字？", opts:["书","淑","蜀","熟"], ans:3 },
+        { hint:"止而切 —— 何字？", opts:["志","之","止","芝"], ans:1 },
+        { hint:"市之切 —— 何字？", opts:["诗","持","时","侍"], ans:2 }
+      ],
+      head:"拆信：箭钉在檐上，和尚递来最后一张纸。<br>取字：按反切取上字声母、下字韵母。<br>填格：四字填齐，正文自开。<br>所得：拿到『瓜熟之时，人在左右』——明日那一只瓜，切八块。",
+      result:"四字填齐，正文自开：「瓜熟之时，人在左右」。明日那一只瓜，切八块。",
+      clueText:"瓜熟之时，人在左右——明日那一只瓜，切八块"
+    }
+  };
+
+  MINIGAMES["chai-zi"] = {
+    /* 玩法指示（docs/29 §8，逐字） */
+    howto:"拆信：和尚递来一张纸，说看不懂就当没收到。<br>" +
+      "取字：读四句七言，按藏头、离合或反切把真话取出来。<br>" +
+      "填格：把解出的四字填进格子，填对正文自开。<br>" +
+      "所得：拿到密信正文——张信可托、按名收人、瓜熟时动手，直接定你信谁、在哪布兵。",
+    render: function(done, ov){
+      ov = ov || {};
+      var scene = ov.scene || CHAI_SCENES.d8;
+      var st = { slot:0, wrong:0 };
+      var wrap = mEl();
+      wrap.appendChild(mEl("mg-head", ov.head
+        ? "<h2>己 ·《拆字》｜密信拆字</h2><p>" + ov.head + "</p>"
+        : "<h2>己 ·《拆字》｜密信拆字</h2><p><b>玩法指示</b><br>" + MINIGAMES["chai-zi"].howto + "</p>"));
+
+      var poemEl = mEl("mg-poem");
+      poemEl.innerHTML = scene.poem.map(function(l){ return "<div>" + l + "</div>"; }).join("") +
+        '<div class="mg-chai-rule">' + scene.rule + "</div>";
+      wrap.appendChild(poemEl);
+
+      var grid = mEl("mg-chai-grid");
+      scene.slots.forEach(function(){ grid.appendChild(mEl("mg-chai-cell", "＿")); });
+      wrap.appendChild(grid);
+
+      var quizEl = mEl("mg-quiz");
+      var statusEl = mEl("mg-status");
+      var resultEl = mEl("");
+
+      statusEl.appendChild(mBtn("开始取字 ▸", "primary", start));
+      statusEl.appendChild(mBtn("跳过 · 当没收到", "ghost", function(){
+        done({ pass:false, clues:[], exp:8, prep:0 });   /* 跳过：exp+8 无线索 */
+      }));
+      wrap.appendChild(quizEl);
+      wrap.appendChild(statusEl);
+      wrap.appendChild(resultEl);
+
+      function start(){
+        statusEl.innerHTML = "";
+        showSlot();
+      }
+
+      function showSlot(){
+        quizEl.innerHTML = "";
+        var s = scene.slots[st.slot];
+        quizEl.appendChild(mEl("mg-hint", "取字 " + (st.slot + 1) + "／4：" + s.hint + "（取错两次玩砸）"));
+        var row = mEl("mg-btnrow");
+        s.opts.forEach(function(ch, i){
+          var b = mBtn(ch, "", function(){
+            if(i === s.ans){
+              grid.children[st.slot].textContent = ch;      /* 填格：四字逐格填入 */
+              grid.children[st.slot].className = "mg-chai-cell on";
+              st.slot++;
+              if(st.slot >= scene.slots.length) settle();
+              else showSlot();
+            } else {
+              st.wrong++;
+              b.disabled = true;
+              b.className = "mg-btn off";
+              quizEl.querySelector(".mg-hint").innerHTML =
+                "不对，再想。——已取错 " + st.wrong + " 次" + (st.wrong >= 2 ? "（这封要砸了）" : "");
+            }
+          });
+          row.appendChild(b);
+        });
+        quizEl.appendChild(row);
+      }
+
+      function settle(){
+        statusEl.innerHTML = ""; quizEl.innerHTML = "";
+        var good = st.wrong <= 1;
+        var res = good
+          ? { pass:true, clues:[scene.bodyId], exp:0, prep:12, chaiPass:true }
+          : { pass:false, clues:[scene.weakId], exp:12, prep:4 };
+        var box = mEl("mg-result" + (good ? "" : " fail"));
+        box.appendChild(mEl("", "<h3>" + (good ? "正文自开" : "看得似懂非懂") + "</h3>"));
+        var narrative = good
+          ? (ov.result || ("四字归位，纸上那句话开了：「" + scene.body + "」。"))
+          : "四个字里取错了 " + st.wrong + " 个。纸上那句话只开了一半——你把看懂的那半句记下了，剩下的不敢赌。";
+        box.appendChild(mEl("", "<p>" + narrative + "</p>"));
+        box.appendChild(mEl("mg-kv",
+          "<span>线索 <b>" + (good ? (ov.clueText || scene.body) : "软（似懂非懂）") + "</b></span>" +
+          "<span>取字 <b>" + (4 - st.wrong) + " / 4</b></span>" +
+          "<span>准备度 <b>+" + res.prep + "</b></span>" +
+          "<span>暴露度 <b>+" + res.exp + "</b></span>"));
+        box.appendChild(mEl("mg-shiliao",
+          '<span class="mg-badge">史实</span>反切用两个字拼出第三个字的读音：上字取声母，下字取韵母。《广韵》「瓜」古华切、「熟」殊六切、「之」止而切、「时」市之切。' +
+          '<div class="src">——《广韵》反切体例</div>' +
+          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>四句七言密诗与藏头、离合诸法为设计演绎；僧人拆字占事为后世小说家言。</div>'));
+        var row = mEl("mg-btnrow");
+        row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
+        box.appendChild(row);
+        resultEl.appendChild(box);
+      }
+
+      return wrap;
+    }
+  };
+
+  /* ---------- 乙 ·《窃草》｜文书校对（D9，docs/32 §2 P1，复用验引卡片壳） ----------
+     李友直献来的奏稿誊本 vs 原稿比对，找出 3 处要命错字（docs/16 D9）：
+     护卫→护军 / 八百→八十 / 七月→十月，另配 2 张诱饵卡（笔误、无法证明）。
+     交互与判定完全对齐验引壳：疏忽余量 2 次、found>=3 通过；卡序见 CAO_CARDS。 */
+  var CAO_CARDS = [
+    { id:"wei", label:"护卫", detail:"原稿写「燕山三护卫」。誊本上，「护卫」被改成了「护军」。",
+      conflict:true, why:"护军是天子亲军的名目。奏稿上这两个字一改，府里就是私蓄禁旅——按字定罪，够杀头。" },
+    { id:"day2", label:"日期", detail:"誊本把「初三」写成了「初二」，差了一日。",
+      conflict:false, why:"抄手笔误，差一日无关紧要。这条对不上，但你没法证明它是无心的——记上去只会占自己的疏忽余量。" },
+    { id:"count", label:"八百", detail:"原稿写「壮士八百人入卫」。誊本上写的是「八十人」。",
+      conflict:true, why:"少写一个零，兵额差十倍。朝廷照此定「虚报」，府里真实的八百人反而成了查无实据的黑户——第 10 日点验要拿这个数。" },
+    { id:"title", label:"称呼", detail:"誊本把「昺」写作「炳」，笔画多了两点。",
+      conflict:false, why:"避讳笔误。写错官员名字失礼，但定不了罪——记上去只会占自己的疏忽余量。" },
+    { id:"month", label:"七月", detail:"原稿写「七月布防」。誊本上写的是「十月」。",
+      conflict:true, why:"布防时间差三个月。照誊本去查，那一夜府里该空着——时间对不上，就是「早有预谋」的铁证。" }
+  ];
+
+  MINIGAMES["qie-cao"] = {
+    /* 玩法指示（docs/29 §3.1，逐字） */
+    howto:"比稿：左看奏章抄件，右看原稿残页，逐行对照。<br>" +
+      "圈错：找出抄错的字，点标记；每圈一处，看清这一字为何要命。<br>" +
+      "交稿：圈齐三处交稿；漏圈或错圈，李友直的手会抖。<br>" +
+      "所得：拿到奏稿的真意——哪几处兵力与人期被改写，第 10 日藏兵就照它安排。",
+    render: function(done, ov){
+      ov = ov || {};
+      var st = { found:0, wrong:0, chances:2, retried:false };
+      var wrap = mEl();
+      wrap.appendChild(mEl("mg-head",
+        "<h2>乙 ·《窃草》｜文书校对</h2><p>" +
+        (ov.head || ("<b>玩法指示</b><br>" + MINIGAMES["qie-cao"].howto)) + "</p>"));
+
+      var cardsEl = mEl("mg-cards");
+      wrap.appendChild(cardsEl);
+      var statusEl = mEl("mg-status");
+      var resultEl = mEl("");
+
+      function update(){
+        statusEl.innerHTML =
+          "已圈 <b>" + st.found + "</b> 处错　·　疏忽余量 <b>" + st.chances + "</b> 次" +
+          "<span style='font-size:11px;color:#8A8578'>（错圈、漏圈真错处，都占一次）</span>";
+        if(st.found >= 3 && !statusEl.querySelector(".settle")){
+          var s = mBtn("交稿 · 已圈 " + st.found + " 处", "primary", function(){ settle(st.found); });
+          s.className += " settle";
+          statusEl.appendChild(s);
+        }
+      }
+
+      function judge(card, c){
+        if(card.classList.contains("marked") || card.classList.contains("bad") || card.classList.contains("off")) return;
+        card.classList.remove("open");
+        var tag = card.querySelector(".mg-card-tag");
+        if(c.conflict){
+          card.classList.add("marked");
+          tag.textContent = "已圈错";
+          st.found++;
+        } else {
+          card.classList.add("bad");
+          tag.textContent = "对不上，但你没法证明";
+          st.wrong++;
+          st.chances--;
+          card.querySelector(".mg-card-body").appendChild(
+            mEl("", "<span style='color:#B96A62;display:block;margin-top:6px'>" + c.why + "</span>"));
+        }
+        if(st.chances <= 0 && st.found < 3) return fail();
+        update();
+      }
+
+      function skip(card, c){
+        if(card.classList.contains("marked") || card.classList.contains("bad") || card.classList.contains("off")) return;
+        card.classList.remove("open");
+        card.classList.add("off");
+        var tag = card.querySelector(".mg-card-tag");
+        if(c.conflict){
+          tag.textContent = "漏掉了——这处要命";
+          st.wrong++;
+          st.chances--;
+          if(st.chances <= 0 && st.found < 3) return fail();
+        } else {
+          tag.textContent = "没圈，对的";
+        }
+        update();
+      }
+
+      CAO_CARDS.forEach(function(c){
+        var card = mEl("mg-card");
+        card.innerHTML =
+          '<div class="mg-card-hd"><span class="mg-card-name">' + c.label + '</span>' +
+          '<span class="mg-card-tag">未圈</span></div>' +
+          '<div class="mg-card-body">' + c.detail + '<div class="mg-btnrow"></div></div>';
+        var row = card.querySelector(".mg-btnrow");
+        row.appendChild(mBtn("圈出这一处", "primary", function(){ judge(card, c); }));
+        row.appendChild(mBtn("放过", "ghost", function(){ skip(card, c); }));
+        card.addEventListener("click", function(){
+          if(card.classList.contains("marked") || card.classList.contains("bad") || card.classList.contains("off")) return;
+          var wasOpen = card.classList.contains("open");
+          Array.prototype.forEach.call(cardsEl.children, function(x){ x.classList.remove("open"); });
+          if(!wasOpen) card.classList.add("open");
+        });
+        cardsEl.appendChild(card);
+      });
+
+      wrap.appendChild(statusEl);
+      wrap.appendChild(resultEl);
+
+      function fail(){
+        if(!st.retried) return showRetry();
+        settle(st.found);
+      }
+
+      function showRetry(){
+        resultEl.innerHTML = "";
+        var box = mEl("mg-result fail");
+        box.appendChild(mEl("", "<h3>看走眼了</h3>"));
+        box.appendChild(mEl("", "<p>一炷香烧了大半，你的眼睛开始发涩。李友直在旁边搓着手：「王爷，再、再看看？」</p>"));
+        var row = mEl("mg-btnrow");
+        row.appendChild(mBtn("再看一遍", "primary", function(){
+          st.retried = true; st.chances = 2; st.wrong = 0;
+          Array.prototype.forEach.call(cardsEl.children, function(x){
+            x.className = "mg-card";
+            x.querySelector(".mg-card-tag").textContent = "未圈";
+          });
+          resultEl.innerHTML = "";
+          var s = statusEl.querySelector(".settle"); if(s) s.remove();
+          update();
+        }));
+        row.appendChild(mBtn("不看了，交白卷", "ghost", function(){ settle(st.found); }));
+        box.appendChild(row);
+        resultEl.appendChild(box);
+      }
+
+      function settle(found){
+        var pass = found >= 3;
+        resultEl.innerHTML = "";
+        var box = mEl("mg-result" + (pass ? "" : " fail"));
+        box.appendChild(mEl("", "<h3>" + (pass ? "三个字，够杀八百人" : found === 2 ? "还差一处" : "什么也没看出来") + "</h3>"));
+        var res;
+        if(pass){
+          box.appendChild(mEl("", "<p>" +
+            "▲ 「差在三个字上。」你抬头，「这三个字，够杀八百人。」<br>" +
+            "【朱棣｜燕王】护卫改护军，八百改八十，七月改十月。改稿的人想让朝廷照着一张假纸来拿我。<br>" +
+            "李友直的脸白得像那张原稿：「小的……小的只管抄。」</p>"));
+          res = { pass:true, clues:["cao-error"], exp:0, prep:18, found:found };
+        } else if(found === 2){
+          box.appendChild(mEl("", "<p>你圈出两处。第三处混在纸缝里，怎么也找不出来。李友直的手在抖——他不知道自己是救了人，还是害了人。</p>"));
+          res = { pass:false, clues:[], exp:0, prep:8, found:found };
+        } else {
+          box.appendChild(mEl("", "<p>两张纸看了半个时辰，你什么也没看出来。李友直走的时候，天已经亮了。</p>"));
+          res = { pass:false, clues:[], exp:10, prep:0, found:found };
+        }
+        box.appendChild(mEl("mg-kv",
+          "<span>圈错 <b>" + found + " / 3</b></span>" +
+          "<span>准备度 <b>" + (res.prep >= 0 ? "+" + res.prep : res.prep) + "</b></span>" +
+          "<span>暴露度 <b>+" + res.exp + "</b></span>"));
+        box.appendChild(mEl("mg-shiliao",
+          '<span class="mg-badge">史实</span>布政司吏李友直窃其草，献之燕府。奏稿文书一字之差即可构成「虚报」「预谋」的罪名，朝廷按文字定罪是明初常例。' +
+          '<div class="src">——《明通鉴》卷十六</div>' +
+          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>「护卫改护军、八百改八十、七月改十月」三处改稿为设计演绎；李友直献稿为史实。</div>'));
+        var row = mEl("mg-btnrow");
+        row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
+        box.appendChild(row);
+        resultEl.appendChild(box);
+      }
+
+      update();
+      return wrap;
+    }
+  };
+
+  /* ---------- 庚 ·《点卯》｜配平入卫（D10，docs/32 §2，四路容量条 + 四轮点卯） ----------
+     八百人分四路出府（匠户 260 / 厨户 180 / 马夫 120 / 棺木 240，docs/29 §3.2），
+     每次点卯（半时辰）送 200 人——每拨 50，四拨一轮，共四轮。
+     同一次点卯里一路超过 100 人、夜里某路总数超容量、某路空缺，各记一笔；
+     巡卒记 ≤1 笔为最佳（docs/16 D9 三档：3=≤1 笔 / 2=两笔 / 0=三笔以上）。 */
+  var MAO_LANES = [
+    { id:"jiang", name:"匠户", cap:260, perRound:100, story:"匠人编伍，走西角门——府里真在修东西。" },
+    { id:"chu",   name:"厨户", cap:180, perRound:100, story:"厨役抬食盒，走后门——办丧事要开流水席。" },
+    { id:"mafu",  name:"马夫", cap:120, perRound:100, story:"马夫牵马，走马厩便道——马多，草料也得夜里运。" },
+    { id:"guan",  name:"棺木", cap:240, perRound:100, story:"棺木一具一具抬，走正门——丧事办给全北平看。" }
+  ];
+  var MAO_ROUNDS = 4, MAO_BATCH = 50, MAO_PER_ROUND = 200;
+
+  MINIGAMES["dian-mao"] = {
+    /* 玩法指示（docs/29 §3.2，逐字） */
+    howto:"分人：把八百人分进匠户、厨户、马夫、棺木四类，每类有上限。<br>" +
+      "错时：同一类别在同一次点卯里超过上限，超过就被记一笔。<br>" +
+      "点卯：巡卒每半个时辰点一次，撑到全部入府。<br>" +
+      "所得：人藏进去了，城里也就传开「燕王府在办丧事」——这正是你要的掩护。",
+    render: function(done, ov){
+      ov = ov || {};
+      var st = { round:1, sent:0, laneTotal:{}, laneRound:{}, marks:[] };
+      MAO_LANES.forEach(function(l){ st.laneTotal[l.id] = 0; st.laneRound[l.id] = 0; });
+      var wrap = mEl();
+      wrap.appendChild(mEl("mg-head",
+        "<h2>庚 ·《点卯》｜配平入卫</h2><p>" +
+        (ov.head || ("<b>玩法指示</b><br>" + MINIGAMES["dian-mao"].howto)) + "</p>"));
+
+      var lanesEl = mEl("mg-mao-lanes");
+      var laneRows = {};
+      MAO_LANES.forEach(function(l){
+        var row = mEl("mg-mao-row");
+        row.innerHTML =
+          '<span class="mg-mao-name">' + l.name + '</span>' +
+          '<span class="mg-mao-cap">已入 <b class="t">0</b> / ' + l.cap + '</span>' +
+          '<span class="mg-mao-round">本轮 <b class="r">0</b> / ' + l.perRound + '</span>' +
+          '<span class="mg-mao-mark"></span>';
+        var send = mBtn("＋" + MAO_BATCH + " 人", "primary", function(){ sendBatch(l, row); });
+        row.appendChild(send);
+        lanesEl.appendChild(row);
+        laneRows[l.id] = row;
+      });
+      wrap.appendChild(lanesEl);
+
+      var statusEl = mEl("mg-status");
+      var resultEl = mEl("");
+      statusEl.innerHTML = '第 <b class="rd">1</b> / ' + MAO_ROUNDS + ' 次点卯　·　本轮未点 <b class="left">' + MAO_PER_ROUND +
+        '</b> 人　·　记档 <b class="mk">0</b> 笔';
+      wrap.appendChild(statusEl);
+      wrap.appendChild(resultEl);
+
+      function refresh(){
+        MAO_LANES.forEach(function(l){
+          var row = laneRows[l.id];
+          row.querySelector(".t").textContent = st.laneTotal[l.id];
+          row.querySelector(".r").textContent = st.laneRound[l.id];
+          row.querySelector(".mg-mao-mark").textContent =
+            st.laneTotal[l.id] > l.cap ? "超容量——已被记档" :
+            st.laneRound[l.id] > l.perRound ? "本轮超员——已被记档" : "";
+        });
+        statusEl.querySelector(".rd").textContent = st.round;
+        statusEl.querySelector(".left").textContent = MAO_PER_ROUND - st.sent;
+        statusEl.querySelector(".mk").textContent = st.marks.length;
+      }
+
+      function markOnce(reason){
+        st.marks.push(reason);
+        refresh();
+      }
+
+      function sendBatch(l, row){
+        if(st.sent >= MAO_PER_ROUND || resultEl.innerHTML) return;
+        st.laneTotal[l.id] += MAO_BATCH;
+        st.laneRound[l.id] += MAO_BATCH;
+        st.sent += MAO_BATCH;
+        /* 同一次点卯里单路超上限：当场记一笔 */
+        if(st.laneRound[l.id] > l.perRound) markOnce(l.name + "本轮超员");
+        refresh();
+        if(st.sent >= MAO_PER_ROUND) endRound();
+      }
+
+      function endRound(){
+        var log = mEl("mg-hint", "巡卒提灯走过，点卯一次。");
+        statusEl.appendChild(log);
+        if(st.round >= MAO_ROUNDS) return settle();
+        st.round++;
+        st.sent = 0;
+        MAO_LANES.forEach(function(l){ st.laneRound[l.id] = 0; });
+        refresh();
+      }
+
+      function settle(){
+        /* 夜终总账：某路超容量、某路空缺，各记一笔 */
+        MAO_LANES.forEach(function(l){
+          if(st.laneTotal[l.id] > l.cap) markOnce(l.name + "夜里超容量");
+          else if(st.laneTotal[l.id] === 0) markOnce(l.name + "整夜空缺");
+        });
+        var marks = st.marks.length;
+        var score = marks <= 1 ? 3 : marks === 2 ? 2 : 0;
+        var res = score === 3
+          ? { pass:true, clues:[], exp:0, prep:24, score:score }
+          : score === 2
+            ? { pass:false, clues:[], exp:12, prep:12, score:score }
+            : { pass:false, clues:[], exp:20, prep:4, score:score };
+        resultEl.innerHTML = "";
+        var box = mEl("mg-result" + (score === 3 ? "" : " fail"));
+        box.appendChild(mEl("", "<h3>" + (score === 3 ? "八百，一个不少" : marks === 2 ? "记了两笔" : "巡卒把每一笔都记下了") + "</h3>"));
+        box.appendChild(mEl("", "<p>" + (score === 3
+          ? "四更前，最后一个抬棺的进了角门。张玉把册子合上：八百，一个不少。第二天，北平城里传开了：燕王府在办丧事。"
+          : marks === 2
+            ? "人进来了，但那两笔会被写进今天的邸报里。巡卒的灯笼在你府门口停了两次。"
+            : "天亮时才进齐。巡卒把每一笔都记下了——还有一支箭，会替他们把这笔账送到府里。") + "</p>"));
+        var laneSummary = MAO_LANES.map(function(l){
+          return l.name + " " + st.laneTotal[l.id] + "/" + l.cap;
+        }).join("　");
+        box.appendChild(mEl("mg-kv",
+          "<span>记档 <b>" + marks + " 笔</b></span>" +
+          "<span>" + laneSummary + "</span>" +
+          "<span>准备度 <b>+" + res.prep + "</b></span>" +
+          "<span>暴露度 <b>+" + res.exp + "</b></span>"));
+        box.appendChild(mEl("mg-shiliao",
+          '<span class="mg-badge">史实</span>燕王亟呼护卫张玉、朱能等，帅壮士八百人入卫。以医官殓死士、畜鹅扰声、棺木掩兵的说法出自史料与后世演绎的杂糅。' +
+          '<div class="src">——《明通鉴》卷十六</div>' +
+          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>四路容量、半时辰点卯与「记档」规则为游戏化的设计演绎，非史料定数。</div>'));
+        var row = mEl("mg-btnrow");
+        row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
+        box.appendChild(row);
+        resultEl.appendChild(box);
+      }
+
+      refresh();
+      return wrap;
+    }
+  };
+
+  /* ==================== 触发系统（docs/31 §1.2，任务 4） ====================
+     模型：触发 = 日范围命中 ∧ 门禁(S 真实字段) ∧ 随机(p0 + Σ修正 >= U[0,1])。
+     池结构（每日上限 1 主触发 + 1 复用）：
+       · 日间池（街市 / 指认前节点）：验引复用 D4/D6/D7、辨钞 D4–D7，至多中 1；
+       · 夜间池（入夜节点）：听书复用 D4/D5/D7、校更 D1–D7，至多中 1，
+         且当日已触发其他小游戏则校更强制 0（独占夜间时段）；
+       · 拆字 D8/D11/D13：姚广孝递纸节点，独立掷骰。
+     D2/D3 首玩为固定调用，不入随机池（D1–D3 未挂任何日间钩子）。
+     随机源：window.BB.rng 默认 Math.random，可被外部注入替换（测试用）。
+     无头 Node 桩（scripts/ 下的纯桩测试）未注入 rng 时不掷骰——随机触发会卡住
+     纯桩主流程；浏览器与注入 rng 的测试不受影响。 */
+  var chaiPrevPass = false;   /* 前一次拆字是否全通（拆字 +0.10 修正读它） */
+
+  /* 复用换文案（docs/31 §3 四场景）：同一机制壳，换盘查对象/暗语内容/产出线索文案 */
+  var MG_REUSE = {
+    "yan-yin:4": {
+      head:"复核：城隍庙人多眼杂，你把早晨那张引又翻了出来，就着光再看一遍。<br>记疑：引上写「税课司」，鞋底却沾着布政司后巷的白灰——记下这处。<br>收手：记满三处，点「收手结算」。<br>所得：拿到「庙前扎营的是布政司的人」——今夜线报里多一条对方来路。",
+      result:"你借着凑近看筐，把他腰间那张引看了个正着——引上写「税课司」，鞋底却沾着布政司后巷的白灰。<br>【朱棣｜燕王】庙前扎营的是布政司的人。今夜线报里，多一条对方来路。",
+      clueText:"庙前扎营的是布政司的人——今夜线报里多一条对方来路"
+    },
+    "yan-yin:6": {
+      head:"复核：把第 2 日那张引摊在灯下，再验一遍半印与期限。<br>对影：印色浮在纸面、限期早过一月——两处都指向「等话的人」。<br>收手：确认两处旧矛盾，点「收手结算」。<br>所得：证据卡上多一行「布政司差遣、滞留待命」，指认时不用赌。",
+      result:"你把那张旧引摊在灯下，又验了一遍：印色浮在纸面，限期早过一月——两处都指向「等话的人」。<br>【朱棣｜燕王】布政司差遣、滞留待命。指认的时候，不用赌。",
+      clueText:"布政司差遣、滞留待命——指认时不用赌"
+    },
+    "ting-shu:5": {
+      head:"瓦子还没散场。说书人还在讲那段书——你再听一遍，这回专挑教你演的句子记。<br>记句：听到「病要病得像——先得把自个儿信了」，点句末圆点记下。<br>回想：听完点「回想一下」，记对三句才算听懂。<br>所得：拿到「按说书人说的演」——明日围炉，同样的疯能少露破绽。",
+      clueText:"按说书人说的演——明日围炉，同样的疯能少露破绽"
+    },
+    "ting-shu:7": {
+      head:"你靠回瓦子角落。同一段书又开讲了，这一次你听的是第三层意思——哪些话在教你怎么熬过去。<br>记句：听到「话过三张嘴，就不是原话了」，点句末圆点记下。<br>回想：听完点「回想一下」，记对三句才算听懂。<br>所得：拿到「别信第二手的话」——第 8 日有人来传话时，你知道该先信谁。",
+      clueText:"别信第二手的话——第 8 日有人来传话时，你知道该先信谁"
+    }
+  };
+
+  /* 触发命中的统一回调：写 S.clues / exp / prep / storyteller，再接回当日主流程 */
+  function mgResultCb(r, next){
+    (r.clues || []).forEach(function(c){ S.clues[c] = true; });
+    S.exp += (r.exp || 0); S.prep += (r.prep || 0);
+    if(typeof r.storyteller === "number") S.storyteller = Math.max(S.storyteller, r.storyteller);
+    if(r.chaiPass) chaiPrevPass = true;
+    renderBars();
+    if(typeof next === "function") next();
+  }
+
+  /* 掷骰：注入的 rng 优先；无头 Node 桩未注入时返回 null（不掷）；浏览器走 Math.random */
+  function mgRoll(){
+    var injected = window.BB && window.BB.rng;
+    if(typeof injected === "function" && injected !== Math.random) return injected();
+    if(typeof process !== "undefined" && process.versions && process.versions.node) return null;
+    return Math.random();
+  }
+
+  /* 按池序掷骰，首个命中者触发 runMinigame（复用带 overrides）；命中即记 mgTriggered/mgRolls */
+  function rollCandidate(day, pool, hook){
+    for(var i = 0; i < pool.length; i++){
+      var c = pool[i];
+      var u = mgRoll();
+      if(u === null) return null;                       /* 无头桩：不掷骰 */
+      u = Math.max(0, Math.min(1, u));
+      S.mgRolls.push({ day:day, id:c.id, u:Math.round(u * 1000) / 1000, p:Math.round(c.p * 1000) / 1000 });
+      if(u <= c.p){
+        S.mgTriggered = { day:day, id:c.id, rolls:S.mgRolls.filter(function(x){ return x.day === day; }) };
+        runMinigame(c.id, function(r){ mgResultCb(r, hook.after); }, c.ov);
+        return c.id;
+      }
+    }
+    return null;
+  }
+
+  /* 触发入口。hook：{ kind:"street"|"night"|"yaoguangxiao", streetMarket, yanYinTarget,
+     yanYinNewTarget, after }——after 是本节点原本要走的下一个函数，命中后由回调接回。 */
+  function maybeTriggerMg(day, hook){
+    hook = hook || {};
+    if(day < 4 || day > 14) return null;                /* D2/D3 首玩固定调用，不随机替换 */
+    if(hook.kind === "yaoguangxiao"){                   /* 拆字：姚广孝递纸 D8/D11/D13 */
+      var scene = CHAI_SCENES["d" + day];
+      if(!scene || S.clues[scene.bodyId]) return null;  /* 同一封密信不重玩 */
+      S.mgTriggerDay = day;
+      var pCZ = 0.40 + (chaiPrevPass ? 0.10 : 0) - (S.exp >= 60 ? 0.10 : 0);
+      return rollCandidate(day, [{ id:"chai-zi", p:Math.max(0.05, pCZ),
+        ov:{ head:scene.head, result:scene.result, clueText:scene.clueText, scene:scene } }], hook);
+    }
+    if(hook.kind === "night"){                          /* 夜间池：听书复用 → 校更 */
+      if(S.mgTriggered && S.mgTriggered.day === day) return null;   /* 校更独占夜间时段 */
+      var pool = [];
+      if((day === 4 || day === 5 || day === 7) && S.storyteller < 2){
+        pool.push({ id:"ting-shu",
+          p:0.25 + (S.exp >= 40 ? 0.15 : 0) + (S.storyteller >= 1 ? -0.10 : 0) + (day === 7 ? 0.10 : 0),
+          ov:MG_REUSE["ting-shu:" + day] || null });
+      }
+      var pXG = null;                                   /* 校更（docs/31 §2.2 逐日数值） */
+      if(day <= 5) pXG = 0.05;
+      else if(day === 6){
+        if(S.clues["spy-fake-yin"] && S.exp >= 20) pXG = 0.40 + (S.clues["spy-suspicious"] ? 0.10 : 0);
+      }
+      else if(day === 7) pXG = 0.10;
+      if(pXG !== null) pool.push({ id:"xiao-geng", p:pXG, ov:null });
+      return rollCandidate(day, pool, hook);
+    }
+    /* 日间池（街市 / 指认前）：验引复用 → 辨钞 */
+    if(S.mgTriggerDay === day) return null;             /* 本日已掷过骰 */
+    S.mgTriggerDay = day;
+    var pool2 = [];
+    if((day === 4 || day === 6 || day === 7) && hook.yanYinTarget &&
+       (!S.clues["spy-fake-yin"] || hook.yanYinNewTarget)){
+      pool2.push({ id:"yan-yin",
+        p:0.30 + (S.clues["spy-suspicious"] ? 0.25 : 0) + (S.exp >= 60 ? 0.10 : 0) + (day === 6 ? 0.20 : 0),
+        ov:MG_REUSE["yan-yin:" + day] || null });
+    }
+    if(day >= 4 && day <= 7 && hook.streetMarket){      /* 辨钞：街市节点（当铺节点概率更高） */
+      pool2.push({ id:"bian-chao",
+        p:(S.node === "pawn" ? 0.55 : 0.15) + (S.clues["spy-fake-yin"] ? 0.10 : 0) + (S.prep < 60 ? 0.10 : 0),
+        ov:null });
+    }
+    return rollCandidate(day, pool2, hook);
+  }
+
+
+/* 标签动态生成：自动发现 index.html 里所有 MINIGAMES[id]，无需手改 */
+var MG_LABELS = {
+  "yan-yin":"甲 · 验引", "ting-shu":"丁 · 听书", "bian-chao":"丙 · 辨钞",
+  "xiao-geng":"戊 · 校更", "chai-zi":"己 · 拆字", "qie-cao":"窃草", "dian-mao":"点卯"
+};
+var MG_ORDER = ["yan-yin","ting-shu","bian-chao","xiao-geng","chai-zi","qie-cao","dian-mao"];
+(function buildTabs(){
+  var host = document.getElementById("tabs");
+  var ids = Object.keys(MINIGAMES);
+  ids.sort(function(a,b){
+    var ia = MG_ORDER.indexOf(a), ib = MG_ORDER.indexOf(b);
+    return (ia<0?99:ia) - (ib<0?99:ib);
+  });
+  ids.forEach(function(id,i){
+    var b = document.createElement("button");
+    b.className = "tab" + (i===0?" on":"");
+    b.dataset.id = id;
+    b.textContent = MG_LABELS[id] || id;
+    host.appendChild(b);
+  });
+})();
+/* 预览壳：把小游戏直接渲染进 #stage，不走全屏遮罩 */
+function preview(id){
+  var stage = document.getElementById("stage");
+  stage.innerHTML = "";
+  var spec = MINIGAMES[id];
+  var node = spec.render(function(r){
+    var b = document.createElement("div");
+    b.style.cssText = "margin-top:14px;padding:12px 14px;background:#eaf2e2;border:1px solid #3f6b4c;font:13px var(--serif)";
+    b.textContent = "结算回传（正式游戏里到此回到主线）：" + JSON.stringify(r);
+    stage.appendChild(b);
+  });
+  var ov = document.createElement("div");
+  ov.className = "mg-overlay show";
+  var sh = document.createElement("div");
+  sh.className = "mg-sheet";
+  sh.appendChild(node);
+  ov.appendChild(sh);
+  stage.appendChild(ov);
+  window.scrollTo(0,0);
+}
+document.querySelectorAll(".tab").forEach(function(t){
+  t.addEventListener("click", function(){
+    document.querySelectorAll(".tab").forEach(function(x){x.classList.remove("on")});
+    t.classList.add("on");
+    preview(t.dataset.id);
+  });
+});
+/* 默认打开按 MG_ORDER 排好序的第一个标签，新增小游戏后无需手改 */
+var firstTab = document.querySelector("#tabs .tab");
+if (firstTab) preview(firstTab.dataset.id);
+</script>
+</body>
+</html>
