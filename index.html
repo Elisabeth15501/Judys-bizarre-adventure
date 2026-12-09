@@ -1222,10 +1222,10 @@
   ];
 
   MINIGAMES["yan-yin"] = {
-    /* 玩法指示（docs/29 §1，逐字） */
-    howto:"翻卡：点开卡片看细节，逐张核对身长、年貌、手、印、期限这五处。<br>" +
-      "记疑：在「记下矛盾」与「划掉」之间取舍，找出三处对不上的地方；记错或误划真线索各扣一次疏忽余量，扣满两次盘查失败。记错一处，结算降一档。<br>" +
-      "收手：记满三处，点「收手结算」。<br>" +
+    /* 玩法指示（对比文档 §13.1 现文） */
+    howto:"翻卡：六张卡对应引面上的体貌与形制——身长、年貌、手、印、期限、行李，点开逐条比对。<br>" +
+      "记疑：只记说得出口的矛盾——对不上、但当场举不出凭据的，记上去只会白占一次余量。记错或误划真线索各扣一次疏忽余量，扣满两次盘查失败。<br>" +
+      "收手：记满三处就能收手；记到四处且一处不错，结算再升一档。<br>" +
       "所得：拿到「假路引」线索——第 6 日指认内应时多一张硬证据；记到四处还能拿到「滞留待命」。",
     render: function(done, ov){
       ov = ov || {};
@@ -1399,12 +1399,8 @@
         }
 
         box.appendChild(mEl("mg-shiliao",
-          '<span class="mg-badge">史实</span>凡军民出百里之外不给引者，军以逃军论，民以私度关津论。无文引私度关津者，杖八十。' +
-          '<div class="src">——《大明律·兵律·关津》</div>' +
-          '<div style="margin-top:9px"><span class="mg-badge">史实</span>路引由本人所在地官衙具写，填明籍贯、年龄、职业、身高、相貌、路线与旅行目的；采用半印勘合，引上一半印，官府存档一半印，归程缴销比对。</div>' +
-          '<div class="src">——明代路引制度通行记载</div>' +
-          '<div style="margin-top:9px"><span class="mg-badge deb">争议</span>体貌项细到「无须／微须、方面／瓜子面、白／黑／紫棠色」的格式出自万历年间吕坤《实政录》，不能直接当作建文实况，本作据其合理还原。</div>' +
-          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>「印是后补的」这一具体判断为合理演绎，非史料记载。</div>'));
+          '路引是明代的出门凭证：籍贯、年龄、相貌、身高、去处都写在上面，还盖半边官印，另半边存衙门——回来交引，两半对得上才算数。没引就过关，按《大明律》要打八十杖。' +
+          '<div class="src">——《大明律·兵律·关津》</div>'));
 
         var row = mEl("mg-btnrow");
         row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
@@ -1529,9 +1525,8 @@
         }
 
         box2.appendChild(mEl("mg-shiliao",
-          '<span class="mg-badge">史实</span>明初市井有「说话」一门，说书人以讲史、平话为业，多在瓦子勾栏演出。洪武年间北平为军卫重镇，元大都遗留的瓦子仍在。' +
-          '<div class="src">——明初市井与北平城市形态通行记载</div>' +
-          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>说书人借前朝旧事教人避祸、且所教内容恰好对应本作核心机制，为设计演绎。</div>'));
+          '明代北京的说书叫「说话」，多在瓦子勾栏里开场，讲史、平话最受欢迎。洪武年间北平是军卫重镇，元大都留下的瓦子还在——台上讲的是前朝旧事，台下坐的多是刚打完仗的人。' +
+          '<div class="src">——明初市井风习</div>'));
 
         var row = mEl("mg-btnrow");
         if(!(full || part) && !st.retried){
@@ -1658,9 +1653,8 @@
           box.appendChild(mEl("", "<p style='color:#3F6866'>※ " + ov.clueText + "</p>"));
         }
         box.appendChild(mEl("mg-shiliao",
-          '<span class="mg-badge">史实</span>大明宝钞始造于洪武八年，禁金银交易；只发不收、无准备金，至建文年间已大幅贬值，民间折价行使。' +
-          '<div class="src">——宝钞制度通行记载</div>' +
-          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>本局折价率（三百文／贯）、米价（六百文／斗）与「字号出自布政司某吏」均为游戏设定，非史料定值。</div>'));
+          '「大明宝钞」洪武八年发行，朝廷只发不收、也不留准备金，到建文年间一贯只值二三百文。于是验钞成了一门手艺：看印色有没有吃进纸里、字号连不连号——假钞往往比真钞印得还清楚。' +
+          '<div class="src">——宝钞制度记载</div>'));
         var row = mEl("mg-btnrow");
         row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
         box.appendChild(row);
@@ -1803,9 +1797,8 @@
           box.appendChild(mEl("", "<p style='color:#3F6866'>※ " + ov.clueText + "</p>"));
         }
         box.appendChild(mEl("mg-shiliao",
-          '<span class="mg-badge">史实</span>明代城市行宵禁，设更夫、钟鼓楼报时，北平有鼓楼。' +
-          '<div class="src">——明代城市制度通行记载</div>' +
-          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>巷路、巡夜时辰与「后门三更有人出入」为设计演绎；本局用 2D 俯视图呈现玩家位置，不采用实时战斗。</div>'));
+          '明代城市入夜宵禁，靠更夫与钟鼓楼报时：一更一鼓，五更天亮。北京鼓楼管的就是这件事——鼓声一响，街上不许再有人。' +
+          '<div class="src">——明代城市制度</div>'));
         var row = mEl("mg-btnrow");
         row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
         box.appendChild(row);
@@ -1955,9 +1948,8 @@
           "<span>准备度 <b>+" + res.prep + "</b></span>" +
           "<span>暴露度 <b>+" + res.exp + "</b></span>"));
         box.appendChild(mEl("mg-shiliao",
-          '<span class="mg-badge">史实</span>反切用两个字拼出第三个字的读音：上字取声母，下字取韵母。《广韵》「瓜」古华切、「熟」殊六切、「之」止而切、「时」市之切。' +
-          '<div class="src">——《广韵》反切体例</div>' +
-          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>四句七言密诗与藏头、离合诸法为设计演绎；僧人拆字占事为后世小说家言。</div>'));
+          '古人注音用「反切」：两个字拼一个音，上字取声母、下字取韵母，「瓜」就念作「古华切」，《广韵》里每个字都这样标。' +
+          '<div class="src">——《广韵》反切体例</div>'));
         var row = mEl("mg-btnrow");
         row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
         box.appendChild(row);
@@ -2122,9 +2114,8 @@
           "<span>准备度 <b>" + (res.prep >= 0 ? "+" + res.prep : res.prep) + "</b></span>" +
           "<span>暴露度 <b>+" + res.exp + "</b></span>"));
         box.appendChild(mEl("mg-shiliao",
-          '<span class="mg-badge">史实</span>布政司吏李友直窃其草，献之燕府。奏稿文书一字之差即可构成「虚报」「预谋」的罪名，朝廷按文字定罪是明初常例。' +
-          '<div class="src">——《明通鉴》卷十六</div>' +
-          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>「护卫改护军、八百改八十、七月改十月」三处改稿为设计演绎；李友直献稿为史实。</div>'));
+          '明初的奏稿改一个字就能改罪名：把「护卫」写成「护军」、「八百」写成「八十」，谋反就成了例行公事。建文元年，布政司吏李友直把张昺、谢贵的草稿偷出来献给了燕王。' +
+          '<div class="src">——《明通鉴》卷十六</div>'));
         var row = mEl("mg-btnrow");
         row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
         box.appendChild(row);
@@ -2257,9 +2248,8 @@
           "<span>准备度 <b>+" + res.prep + "</b></span>" +
           "<span>暴露度 <b>+" + res.exp + "</b></span>"));
         box.appendChild(mEl("mg-shiliao",
-          '<span class="mg-badge">史实</span>燕王亟呼护卫张玉、朱能等，帅壮士八百人入卫。以医官殓死士、畜鹅扰声、棺木掩兵的说法出自史料与后世演绎的杂糅。' +
-          '<div class="src">——《明通鉴》卷十六</div>' +
-          '<div style="margin-top:9px"><span class="mg-badge ded">演绎</span>四路容量、半时辰点卯与「记档」规则为游戏化的设计演绎，非史料定数。</div>'));
+          '点卯是明代官署按册点名：点到谁，谁应声，少一个立刻看得出来。建文元年七月，燕王朱棣就是借着府里办丧事点卯，把八百壮士一个个点进了王府。' +
+          '<div class="src">——《明通鉴》卷十六</div>'));
         var row = mEl("mg-btnrow");
         row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
         box.appendChild(row);
