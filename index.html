@@ -1316,6 +1316,67 @@
   var MINIGAMES = {};
   window.BB.minigames = MINIGAMES;  // 测试钩子：直接驱动各小游戏 render（如 chai-zi 壳测试）
 
+
+  /* 各小游戏结算页的资料卡（fun fact）：单一来源，结算与验收预览共用。
+     写法约定：正文一到两句，末行给一行出处；不分「史实／争议／演绎」栏。 */
+  var MG_FACTS = {
+    "yan-yin": {
+      text:"路引是明代的出门凭证：籍贯、年龄、相貌、身高、去处都写在上面，还盖半边官印，另半边存衙门——回来交引，两半对得上才算数。没引就过关，按《大明律》要打八十杖。",
+      src:"《大明律·兵律·关津》"
+    },
+    "qie-cao": {
+      text:"明初的奏稿改一个字就能改罪名：把「护卫」写成「护军」、「八百」写成「八十」，谋反就成了例行公事。建文元年，布政司吏李友直把张昺、谢贵的草稿偷出来献给了燕王。",
+      src:"《明通鉴》卷十六"
+    },
+    "bian-chao": {
+      text:"「大明宝钞」洪武八年发行，朝廷只发不收、也不留准备金，到建文年间一贯只值二三百文。于是验钞成了一门手艺：看印色有没有吃进纸里、字号连不连号——假钞往往比真钞印得还清楚。",
+      src:"宝钞制度记载"
+    },
+    "ting-shu": {
+      text:"明代北京的说书叫「说话」，多在瓦子勾栏里开场，讲史、平话最受欢迎。洪武年间北平是军卫重镇，元大都留下的瓦子还在——台上讲的是前朝旧事，台下坐的多是刚打完仗的人。",
+      src:"明初市井风习"
+    },
+    "xiao-geng": {
+      text:"明代城市入夜宵禁，靠更夫与钟鼓楼报时：一更一鼓，五更天亮。北京鼓楼管的就是这件事——鼓声一响，街上不许再有人。",
+      src:"明代城市制度"
+    },
+    "chai-zi": {
+      text:"古人注音用「反切」：两个字拼一个音，上字取声母、下字取韵母，「瓜」就念作「古华切」，《广韵》里每个字都这样标。",
+      src:"《广韵》反切体例"
+    },
+    "dian-mao": {
+      text:"点卯是明代官署按册点名：点到谁，谁应声，少一个立刻看得出来。建文元年七月，燕王朱棣就是借着府里办丧事点卯，把八百壮士一个个点进了王府。",
+      src:"《明通鉴》卷十六"
+    }
+  };
+
+  /* 结算页资料卡：结算与验收预览都走这一个出口，改文案只改 MG_FACTS */
+  function mgFact(id){
+    var f = MG_FACTS[id];
+    var html = f ? f.text + '<div class="src">——' + f.src + '</div>' : "";
+    return mEl("mg-shiliao", html);
+  }
+
+  /* 验收用：把小游戏结算页的结果块连同资料卡一起渲染出来，逐个核对排版。
+     与真实结算共用 mgFact / mEl / mBtn 与同一套样式；不参与玩法。 */
+  window.BB.qaResult = function(id){
+    if(!MG_FACTS[id]) return false;
+    hideMgLayer();
+    var node = mEl();
+    var box = mEl("mg-result");
+    var names = {"yan-yin":"验引","qie-cao":"窃草","bian-chao":"辨钞","ting-shu":"听书",
+                 "xiao-geng":"校更","chai-zi":"拆字","dian-mao":"点卯"};
+    box.appendChild(mEl("", "<h3>你查出了他的底</h3>"));
+    box.appendChild(mEl("", "<p>▲「" + (names[id] || id) + "」结算页预览：正文与统计行按实际结果生成，这里只核对资料卡的版式。</p>"));
+    box.appendChild(mgFact(id));
+    var row = mEl("mg-btnrow");
+    row.appendChild(mBtn("回到主线 ▸", "primary", function(){ hideMgLayer(); }));
+    box.appendChild(row);
+    node.appendChild(box);
+    showMgLayer(node);
+    return true;
+  };
+
   /* 线索字典：id → 展示用文本（第 6 日证据卡读它） */
   var CLUE_INFO = {
     "spy-fake-yin":          { text:"那青衣人的路引是假的——半印是后补的", tag:"内应" },
@@ -1551,9 +1612,7 @@
             "<span>暴露度 <b>+12</b></span>"));
         }
 
-        box.appendChild(mEl("mg-shiliao",
-          '路引是明代的出门凭证：籍贯、年龄、相貌、身高、去处都写在上面，还盖半边官印，另半边存衙门——回来交引，两半对得上才算数。没引就过关，按《大明律》要打八十杖。' +
-          '<div class="src">——《大明律·兵律·关津》</div>'));
+        box.appendChild(mgFact("yan-yin"));
 
         var row = mEl("mg-btnrow");
         row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
@@ -1677,9 +1736,7 @@
             (ov.clueText || "※ 往后几日的表演选项新增「按说书人说的演」：同样的疯，露得少些。") + "</p>"));
         }
 
-        box2.appendChild(mEl("mg-shiliao",
-          '明代北京的说书叫「说话」，多在瓦子勾栏里开场，讲史、平话最受欢迎。洪武年间北平是军卫重镇，元大都留下的瓦子还在——台上讲的是前朝旧事，台下坐的多是刚打完仗的人。' +
-          '<div class="src">——明初市井风习</div>'));
+        box2.appendChild(mgFact("ting-shu"));
 
         var row = mEl("mg-btnrow");
         if(!(full || part) && !st.retried){
@@ -1805,9 +1862,7 @@
         if(ov.clueText && (both || fakeOnly)){
           box.appendChild(mEl("", "<p style='color:#3F6866'>※ " + ov.clueText + "</p>"));
         }
-        box.appendChild(mEl("mg-shiliao",
-          '「大明宝钞」洪武八年发行，朝廷只发不收、也不留准备金，到建文年间一贯只值二三百文。于是验钞成了一门手艺：看印色有没有吃进纸里、字号连不连号——假钞往往比真钞印得还清楚。' +
-          '<div class="src">——宝钞制度记载</div>'));
+        box.appendChild(mgFact("bian-chao"));
         var row = mEl("mg-btnrow");
         row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
         box.appendChild(row);
@@ -1949,9 +2004,7 @@
         if(ok && ov.clueText){
           box.appendChild(mEl("", "<p style='color:#3F6866'>※ " + ov.clueText + "</p>"));
         }
-        box.appendChild(mEl("mg-shiliao",
-          '明代城市入夜宵禁，靠更夫与钟鼓楼报时：一更一鼓，五更天亮。北京鼓楼管的就是这件事——鼓声一响，街上不许再有人。' +
-          '<div class="src">——明代城市制度</div>'));
+        box.appendChild(mgFact("xiao-geng"));
         var row = mEl("mg-btnrow");
         row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
         box.appendChild(row);
@@ -2100,9 +2153,7 @@
           "<span>取字 <b>" + (4 - st.wrong) + " / 4</b></span>" +
           "<span>准备度 <b>+" + res.prep + "</b></span>" +
           "<span>暴露度 <b>+" + res.exp + "</b></span>"));
-        box.appendChild(mEl("mg-shiliao",
-          '古人注音用「反切」：两个字拼一个音，上字取声母、下字取韵母，「瓜」就念作「古华切」，《广韵》里每个字都这样标。' +
-          '<div class="src">——《广韵》反切体例</div>'));
+        box.appendChild(mgFact("chai-zi"));
         var row = mEl("mg-btnrow");
         row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
         box.appendChild(row);
@@ -2266,9 +2317,7 @@
           "<span>圈错 <b>" + found + " / 3</b></span>" +
           "<span>准备度 <b>" + (res.prep >= 0 ? "+" + res.prep : res.prep) + "</b></span>" +
           "<span>暴露度 <b>+" + res.exp + "</b></span>"));
-        box.appendChild(mEl("mg-shiliao",
-          '明初的奏稿改一个字就能改罪名：把「护卫」写成「护军」、「八百」写成「八十」，谋反就成了例行公事。建文元年，布政司吏李友直把张昺、谢贵的草稿偷出来献给了燕王。' +
-          '<div class="src">——《明通鉴》卷十六</div>'));
+        box.appendChild(mgFact("qie-cao"));
         var row = mEl("mg-btnrow");
         row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
         box.appendChild(row);
@@ -2400,9 +2449,7 @@
           "<span>" + laneSummary + "</span>" +
           "<span>准备度 <b>+" + res.prep + "</b></span>" +
           "<span>暴露度 <b>+" + res.exp + "</b></span>"));
-        box.appendChild(mEl("mg-shiliao",
-          '点卯是明代官署按册点名：点到谁，谁应声，少一个立刻看得出来。建文元年七月，燕王朱棣就是借着府里办丧事点卯，把八百壮士一个个点进了王府。' +
-          '<div class="src">——《明通鉴》卷十六</div>'));
+        box.appendChild(mgFact("dian-mao"));
         var row = mEl("mg-btnrow");
         row.appendChild(mBtn("回到主线 ▸", "primary", function(){ done(res); }));
         box.appendChild(row);
