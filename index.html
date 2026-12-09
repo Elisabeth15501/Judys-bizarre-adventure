@@ -2,8 +2,23 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>北平十四日 · 可点击原型 v0.7</title>
+<script>
+/* 平台判定单点（等价 UI 清单 §2.4 外壳注入）：单文件版在 head 自行判定，
+   写 __CRAFT_PLATFORM__ 与 html[data-platform]，供 COARSE 与触屏层共用。
+   顺序：显式 launchPlatform → wx → 触摸能力 + (pointer:coarse)；结果只算一次。 */
+(function(){
+  var p = "pc";
+  try { var q = new URLSearchParams(location.search).get("launchPlatform");
+        if (q === "pc" || q === "mobile") p = q; } catch(e){}
+  if (p === "pc") { try { if (typeof wx !== "undefined") p = "mobile"; } catch(e){} }
+  if (p === "pc" && window.matchMedia && window.matchMedia("(pointer:coarse)").matches &&
+      ((navigator.maxTouchPoints || 0) > 0 || "ontouchstart" in window)) p = "mobile";
+  window.__CRAFT_PLATFORM__ = p;
+  document.documentElement.setAttribute("data-platform", p);
+})();
+</script>
 <style>
   /* ==========================================================================
      北平十四日 · UI 皮 v0.6
@@ -40,7 +55,15 @@
     --dock-min:180px; --port-min:260px;
     --port-sink:8vmin; --choice-gap:1.5vmin; --choice-cols:1;
     --intel-top:8.6vh;
-    --dock-h:clamp(var(--dock-min),calc(var(--k-dock)*var(--s)),300px);
+    /* 宿主浮窗避让量：与矩形相交的顶部读数整体下移；未相交为 0 */
+    --host-top-shift:0px;
+    /* 移动端顶部保护带：宿主角标常驻画布最上沿；桌面为 0 */
+    --hud-top-inset:0px;
+    /* 纸本给选项预留的高度；没有选项时由脚本归零 */
+    --choice-reserve:96px;
+    /* 正文放不下时纸本向上长高的增量（由 fitDialogue() 计算） */
+    --dock-extra:0px;
+    --dock-h:min(calc(clamp(var(--dock-min),calc(var(--k-dock)*var(--s)),300px) + var(--dock-extra,0px)),70dvh);
     --port-h:clamp(var(--port-min),calc(var(--k-port)*var(--s)),540px);
     --fs-body:clamp(16.7px,calc(var(--k-font)*var(--s)),22px);
     /* 手保护带下沿的视口 Y = 立绘顶 + --k-hand × 立绘高（docs/24 §2.2）。
@@ -120,7 +143,12 @@
     --lut-ghost-h:hue-rotate(55deg) saturate(.3) brightness(.66) contrast(1.06);
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{height:100%}
+  html,body{
+    height:100%;
+    /* 手机：不让页面自己滚动、下拉刷新或双击缩放插手游戏内的点击 */
+    overscroll-behavior:none; touch-action:manipulation;
+    -webkit-text-size-adjust:100%; text-size-adjust:100%;
+  }
   body{
     background:var(--ink); color:var(--bone);
     font-family:var(--sans); overflow:hidden;
@@ -199,6 +227,8 @@
     position:absolute; top:0; left:0; right:0; z-index:20;
     display:flex; align-items:flex-start; justify-content:space-between;
     padding:2.2vh 3vw 0; gap:16px; pointer-events:none;
+    /* 只下移被宿主角标 / 浮窗压住的那一组读数，横向排布不动 */
+    transform:translateY(var(--host-top-shift, 0px));
   }
   .hud .side{display:flex; align-items:center; gap:10px; flex:0 0 auto}
   .hud .mid{flex:1; display:flex; justify-content:center; gap:26px}
@@ -275,7 +305,7 @@
   }
 
   /* ---------- 情报卡 ---------- */
-  #intelBox{position:absolute; top:var(--intel-top); left:50%; transform:translateX(-50%); z-index:12; width:min(560px,46vw); pointer-events:none}
+  #intelBox{position:absolute; top:calc(var(--intel-top) + var(--host-top-shift, 0px)); left:50%; transform:translateX(-50%); z-index:12; width:min(560px,46vw); pointer-events:none}
   .intel{
     background:linear-gradient(180deg,rgba(11,21,16,.90),rgba(5,10,8,.94));
     border:1px solid var(--gold-dim); border-radius:2px;
@@ -363,6 +393,8 @@
     font-size:var(--fs-body); line-height:2.05;
     letter-spacing:1.6px; color:var(--paper-ink);
     text-align:center; max-width:min(64ch,100%);
+    /* 窄屏长句：允许任意位置折行，避免长词把正文顶出纸面 */
+    word-break:break-word; overflow-wrap:anywhere;
     text-shadow:0 1px 0 rgba(255,255,255,.28);
   }
   .text.narr{color:#3A3326}
@@ -434,7 +466,11 @@
     background:
       linear-gradient(180deg, rgba(3,6,5,.40), rgba(3,6,5,.62)),
       radial-gradient(74% 64% at 50% 36%, rgba(6,13,9,.18), rgba(3,6,5,.46) 82%);
-    display:flex; align-items:center; justify-content:center; padding:24px;
+    display:flex; align-items:center; justify-content:center;
+    /* 安全区 + 可滚动：矮屏/横握时前言比视口高，不给滚动会把「开始第一日」裁在视口外 */
+    padding:calc(24px + env(safe-area-inset-top, 0px)) calc(24px + env(safe-area-inset-right, 0px))
+            calc(24px + env(safe-area-inset-bottom, 0px)) calc(24px + env(safe-area-inset-left, 0px));
+    overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
     -webkit-backdrop-filter:blur(1.5px); backdrop-filter:blur(1.5px);
   }
   /* 开场时把游戏本体藏掉：否则底部那张大白纸和顶部读数会在弹层后面露出来 */
@@ -442,6 +478,8 @@
   #overlay:not(.hidden) ~ .screen .hud,
   #overlay:not(.hidden) ~ .screen .portrait{opacity:0; transition:opacity .3s}
   .modal{
+    /* auto：有空位时居中，内容超高时贴顶并从 .overlay 滚动 */
+    margin:auto;
     max-width:640px; width:100%; padding:34px 34px 30px; text-align:center;
     border:1px solid var(--gold-dim); position:relative;
     background:linear-gradient(180deg,rgba(10,18,14,.90),rgba(5,9,7,.94));
@@ -454,7 +492,9 @@
   .modal::before{left:8px; top:8px; border-right:0; border-bottom:0}
   .modal::after{right:8px; bottom:8px; border-left:0; border-top:0}
   .modal h1{
-    font-family:var(--serif); font-size:40px; letter-spacing:10px;
+    /* 360px 宽时 40px＋10px 字距会把「北平十四日」挤成「北平十四」/「日」两行 */
+    font-family:var(--serif); font-size:clamp(26px,9.2vw,40px);
+    letter-spacing:clamp(4px,2.2vw,10px); line-height:1.25;
     color:var(--bone); font-weight:400; margin-bottom:8px;
   }
   .modal p{font-family:var(--serif); font-size:17px; line-height:1.95; color:var(--pale-dim); margin:12px 0; letter-spacing:.5px}
@@ -465,7 +505,8 @@
      否则负 z-index 的伪元素会跑到弹层底色下面去。 */
   .btn{
     position:relative; z-index:0;
-    display:inline-block; margin-top:16px; padding:11px 40px 12px; cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center;
+    min-height:48px; margin-top:16px; padding:11px 40px 12px; cursor:pointer;
     border:0; background:transparent;
     color:var(--btn-ink); font-family:var(--serif); font-size:17px; letter-spacing:4px;
     transition:transform .15s ease;
@@ -485,13 +526,18 @@
   /* ---------- 小游戏覆盖层 ---------- */
   .mg-overlay{
     position:fixed; inset:0; z-index:95; display:none;
-    align-items:center; justify-content:center; padding:18px;
+    align-items:center; justify-content:center;
+    padding:calc(18px + env(safe-area-inset-top, 0px)) calc(18px + env(safe-area-inset-right, 0px))
+            calc(18px + env(safe-area-inset-bottom, 0px)) calc(18px + env(safe-area-inset-left, 0px));
+    overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
     background:rgba(3,7,5,.82);
     -webkit-backdrop-filter:blur(5px); backdrop-filter:blur(5px);
   }
   .mg-overlay.show{display:flex}
   .mg-sheet{
+    margin:auto;
     width:100%; max-width:800px; max-height:92vh; max-height:92dvh; overflow-y:auto;
+    -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
     padding:24px 26px 26px; border:1px solid rgba(138,107,50,.45);
     background:linear-gradient(180deg,#E6DFC7,#D3CCB3);
     box-shadow:0 34px 80px rgba(0,0,0,.62), inset 0 0 60px rgba(255,255,255,.18);
@@ -556,13 +602,16 @@
   .mg-box{
     background:rgba(252,248,236,.72); border:1px solid rgba(138,107,50,.28);
     padding:14px 16px; min-height:240px; max-height:42vh; overflow-y:auto;
+    -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
   }
   .mg-line{display:flex; gap:9px; align-items:flex-start; padding:6px 0; border-bottom:1px dotted rgba(138,107,50,.24)}
   .mg-line:last-child{border-bottom:0}
   .mg-dot{
-    flex:0 0 auto; width:13px; height:13px; border-radius:50%;
+    position:relative; flex:0 0 auto; width:13px; height:13px; border-radius:50%;
     border:1px solid rgba(43,37,25,.45); margin-top:7px; cursor:pointer; background:transparent; transition:.14s;
   }
+  /* 视觉仍是 13px，命中区用伪元素撑到 44px：外观不动、不占布局 */
+  .mg-dot::after{content:""; position:absolute; left:50%; top:50%; width:44px; height:44px; transform:translate(-50%,-50%)}
   .mg-dot:hover{border-color:var(--gold)}
   .mg-dot.on{background:var(--gold); border-color:var(--gold); box-shadow:0 0 10px rgba(210,172,99,.7)}
   .mg-txt{flex:1; font-family:var(--serif); font-size:15px; line-height:1.85; letter-spacing:.5px}
@@ -670,21 +719,24 @@
          立绘顶 = 100dvh - (dock-h - sink) - port-h，必须低于情报卡底缘
          （intel-top + 卡体 ~118px）。矮视口（预览面板/小窗）下第二项生效，
          立绘自动缩，头顶不再被「今日情报」压住。 */
-      --port-h:min(clamp(220px,calc(.78 * var(--s)),480px),
-                   calc(100dvh - var(--dock-h) + var(--port-sink) - var(--intel-top) - 132px));
+      /* 立绘三档取小：① 1.15×短边管比例；② 遮挡上限按胶囊实高扣 56px；③ 纸本长高时自动让位 */
+      --port-h:min(clamp(240px,calc(1.15 * var(--s)),560px),
+                   calc(100dvh - var(--dock-h) + var(--port-sink) - var(--intel-top) - 56px));
       --k-dock:.42; --dock-min:190px;
-      --dock-h:clamp(var(--dock-min),calc(var(--k-dock) * var(--s)),240px);
+      --dock-h:min(calc(clamp(var(--dock-min),calc(var(--k-dock) * var(--s)),240px) + var(--dock-extra,0px)),62dvh);
       --choice-cols:3;
+      /* 顶部保护带：宿主角标常驻画布最上沿 */
+      --hud-top-inset:calc(env(safe-area-inset-top, 0px) + 52px);
     }
-    .hud{padding:1.4dvh 3vw 0; gap:8px; flex-wrap:wrap}
+    .hud{padding:calc(1.4dvh + var(--hud-top-inset)) 3vw 0; gap:8px; flex-wrap:wrap}
     .hud .side{gap:6px}
     .hud .mid{gap:8px; justify-content:flex-end}
     .stat.exp,.stat.prep,.hud .day{font-size:13px; letter-spacing:1px; padding:4px 10px 5px}
     .stat.exp .num,.stat.prep .num{font-size:14px}
     .stat.prep .goal{font-size:10px}
 
-    /* 底部 padding 给选项留位（三枚一排 ≈ 88px，含底部 1.4dvh 偏移） */
-    .paper{padding:2.2dvh 5vw calc(2.2dvh + 88px) 6vw}
+    /* 底部 padding 给选项留位；没有选项时 --choice-reserve 归零 */
+    .paper{padding:2.2dvh 5vw calc(2.2dvh + var(--choice-reserve, 96px)) 6vw}
     .text{font-size:var(--fs-body); line-height:1.7; letter-spacing:1px}
     .scene{font-size:12px; letter-spacing:2px; left:2vw; top:2dvh}
     .sealmark{display:none}
@@ -702,8 +754,8 @@
     .portrait.on{transform:translateX(-50%) translateY(0)}
     .portrait::before{filter:blur(18px); width:120%}
 
-    #intelBox{position:absolute; top:var(--intel-top); left:4vw; right:4vw; width:auto; transform:none}
-    :root{--intel-top:7.2dvh}   /* 常规态：情报卡在立绘头肩保护区上方 */
+    #intelBox{position:absolute; top:calc(var(--intel-top) + var(--host-top-shift, 0px)); left:4vw; right:4vw; width:auto; transform:none}
+    :root{--intel-top:calc(1.4dvh + var(--hud-top-inset) + 40px)}   /* 常规态：情报卡在立绘头肩保护区上方 */
     .intel .body{font-size:16px; line-height:1.7}
     .intel .head{font-size:12px; letter-spacing:2px}
 
@@ -747,22 +799,36 @@
      结果就是"起兵准备度 0 /300"从右边被截掉半截。 */
   @media(max-width:560px){
     /* 375×667 空间冲突（docs/24 §2.6）：选项三列 + 情报卡胶囊，尺度仍走根函数 */
-    :root{--choice-cols:3; --intel-top:1.1dvh}
-    .hud{row-gap:6px; padding-top:1.1dvh}
+    :root{--choice-cols:3; --intel-top:calc(1.1dvh + var(--hud-top-inset) + 64px)}
+    .hud{row-gap:6px; padding-top:calc(1.1dvh + var(--hud-top-inset))}
     .hud .mid{order:3; flex:0 0 100%; width:100%; justify-content:flex-start}
     .stat.prep{flex:1 1 auto; justify-content:flex-start}
     /* 情报卡收成轻触展开胶囊：默认只露 head，pointer-events 打开由 .open 控制 */
-    #intelBox{top:var(--intel-top); left:3vw; right:3vw; width:auto; pointer-events:auto; z-index:30}
-    #intelBox .intel{padding:7px 10px 8px}
+    #intelBox{top:calc(var(--intel-top) + var(--host-top-shift, 0px)); left:3vw; right:3vw; width:auto; pointer-events:auto; z-index:30}
+    /* 胶囊本身就是轻触开关：高度不到 40px 手指按不稳 */
+    #intelBox .intel{padding:7px 10px 8px; min-height:44px}
     #intelBox .intel .head{margin-bottom:0; font-size:12px; letter-spacing:1.5px}
     #intelBox .intel .body{display:none}
     #intelBox.open .intel .body{display:block; margin-top:6px}
     #intelBox .intel::after{content:"▾ 情报"; display:block; margin-top:2px; text-align:right; font:9px var(--sans); color:var(--gold)}
     #intelBox.open .intel::after{content:"▴ 收起"}
     /* 展开态升为模态（docs/24 §2.3 豁免口径）：不占常驻带，轻触任意处收起 */
-    #intelBox.open{position:fixed; inset:0; padding:12dvh 5vw; background:rgba(3,6,5,.66); z-index:85}
+    #intelBox.open{position:fixed; inset:0; padding:calc(12dvh + var(--host-top-shift, 0px)) 5vw; background:rgba(3,6,5,.66); z-index:85}
     #intelBox.open .intel{max-height:64dvh; overflow-y:auto}
     .text{font-size:var(--fs-body); line-height:1.7; letter-spacing:.8px}
+  }
+  /* 宿主角标常驻左上（实测可占 0–122px 宽、55–107px 高），与读数宽度无关；
+     所以按角标下沿整体下移 112px，再叠设备安全区 */
+  @media(max-width:900px) and (orientation:portrait){
+    :root{
+      --hud-top-inset:calc(env(safe-area-inset-top, 0px) + 112px);
+      --intel-top:calc(1.1dvh + var(--hud-top-inset) + 72px);
+      --dock-min:180px;
+    }
+    #intelBox .intel{min-height:40px}
+  }
+  @media(max-width:900px) and (max-height:700px) and (orientation:portrait){
+    :root{--dock-min:170px}
   }
   /* 横屏 / 中屏复用同一分布函数：只覆盖系数，不新增布局分支（docs/24 §2.2） */
   @media(orientation:landscape){
@@ -783,6 +849,37 @@
   @media(orientation:landscape) and (max-height:430px){
     :root{--k-port:.46}
   }
+  /* 只在 <html data-platform="mobile"> 下生效；PC 手感不变 */
+  html[data-platform="mobile"] body{
+    overscroll-behavior:none;
+    touch-action:manipulation;
+  }
+  html[data-platform="mobile"] .screen,
+  html[data-platform="mobile"] .overlay,
+  html[data-platform="mobile"] .mg-overlay,
+  html[data-platform="mobile"] .grain{
+    -webkit-user-select:none; -moz-user-select:none; user-select:none;
+    -webkit-touch-callout:none;
+  }
+  html[data-platform="mobile"] .ch,
+  html[data-platform="mobile"] .btn,
+  html[data-platform="mobile"] .mg-btn,
+  html[data-platform="mobile"] .mg-card,
+  html[data-platform="mobile"] .mg-note,
+  html[data-platform="mobile"] .mg-dot,
+  html[data-platform="mobile"] .paper,
+  html[data-platform="mobile"] #intelBox,
+  html[data-platform="mobile"] #shiliaoBox{
+    -webkit-tap-highlight-color:transparent;
+    touch-action:manipulation;
+    -webkit-touch-callout:none;
+    -webkit-user-select:none; user-select:none;
+  }
+  /* 手机没有 :hover，按下态是唯一反馈 */
+  html[data-platform="mobile"] .btn:active{transform:translateY(1px) scale(.985)}
+  html[data-platform="mobile"] .mg-btn:active{filter:brightness(.93)}
+  html[data-platform="mobile"] .mg-card:active,
+  html[data-platform="mobile"] .mg-note:active{background:#FCF8EC}
 </style>
 </head>
 <body>
@@ -937,7 +1034,7 @@
   }
 
   /* 键盘提示与触屏提示分开写：手机上没有空格键，写"空格继续"等于骂人 */
-  var COARSE = !!(window.matchMedia && window.matchMedia("(pointer:coarse)").matches);
+  var COARSE = window.__CRAFT_PLATFORM__ === "mobile";
   var HINT_NEXT = COARSE ? "轻触继续 ▸" : "空格 / 点击继续 ▸";
 
   /* 立绘映射：说话人 → 内联 webp data URI。朱棣沿用 portraitImg 的默认 src（zhudi-half）。
@@ -969,9 +1066,64 @@
         el.portrait.classList.add("on");
       } else el.portrait.classList.remove("on");
     }
+    fitDialogue();
   }
 
-  function clearChoices(){ el.choices.innerHTML = ""; }
+  /* 正文自适应：先让纸本长高，再收字号。
+     ① 实测选项块高度写回 --choice-reserve（没有选项为 0）；
+     ② 仍放不下就让纸本向上长（--dock-extra，上限 62dvh）；
+     ③ 还放不下才逐级收字，下限 13px。 */
+  function fitDialogue(){
+    var paper = el.dialogue, text = el.text;
+    if(!paper || !text || typeof window.getComputedStyle !== "function") return;
+    var root = document.documentElement;
+    root.style.setProperty("--dock-extra", "0px");
+
+    var choices = el.choices;
+    var reserve = 0;
+    if(choices && choices.children.length){
+      var cr = choices.getBoundingClientRect();
+      var pr = paper.getBoundingClientRect();
+      if(cr.height > 0) reserve = Math.ceil(pr.bottom - cr.top) + 8;
+    }
+    root.style.setProperty("--choice-reserve", reserve + "px");
+
+    if(!paper.clientHeight) return;
+
+    var cs = window.getComputedStyle(paper);
+    var padTop = parseFloat(cs.paddingTop) || 0;
+    var padBottom = parseFloat(cs.paddingBottom) || 0;
+    var sp = paper.querySelector(".speaker.show");
+    var spH = 0;
+    if(sp){
+      var scs = window.getComputedStyle(sp);
+      spH = sp.offsetHeight + (parseFloat(scs.marginBottom) || 0);
+    }
+    var chrome = padTop + padBottom + spH + 6;
+
+    text.style.fontSize = "";
+    var need = text.scrollHeight + chrome;
+    var room = paper.clientHeight;
+    if(need > room){
+      var cap = Math.max(room, Math.round(window.innerHeight * 0.62));
+      var extra = Math.min(need - room, cap - room);
+      if(extra > 0) root.style.setProperty("--dock-extra", Math.ceil(extra) + "px");
+    }
+
+    var avail = paper.clientHeight - chrome;
+    if(!(avail > 0)) return;
+    var base = parseFloat(window.getComputedStyle(text).fontSize) || 17;
+    var size = base, guard = 0;
+    while(text.scrollHeight > avail && size > 13 && guard < 24){
+      size -= 1;
+      text.style.fontSize = size + "px";
+      guard++;
+    }
+  }
+
+  function clearChoices(){ el.choices.innerHTML = ""; fitDialogue(); }
+  /* 视口变化（地址栏伸缩/横竖屏切换）后重排一次，避免纸本残留上次的收字结果 */
+  window.addEventListener("resize", fitDialogue);
 
   function showIntel(head, body){
     el.intelBox.innerHTML = '<div class="intel"><div class="head">' + head + '</div><div class="body">' + body + '</div></div>';
@@ -1118,6 +1270,7 @@
     /* 有选项时提示改成"选"，别让玩家对着"继续"狂点却推不动 */
     var n = el.choices.children.length;
     el.hint.textContent = COARSE ? "轻触选择 ▸" : (n > 1 ? "点击选项 / 按 1–" + n + " 选择" : "点击选项继续 ▸");
+    fitDialogue();   /* 选项占了纸本下沿，正文可用高度变了，重算一次 */
   }
 
   /* ==================== 小游戏层 ==================== */
