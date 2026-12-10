@@ -5,20 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>北平十四日 · 可点击原型 v0.7</title>
 <script>
-/* 平台判定单点（等价 UI 清单 §2.4 外壳注入）：单文件版在 head 自行判定，
-   写 __CRAFT_PLATFORM__ 与 html[data-platform]，供 COARSE 与触屏层共用。
-   顺序：显式 launchPlatform → wx → 触摸能力 + (pointer:coarse)；结果只算一次。 */
+/* 平台判定单点（等价 UI 清单 §2.4 外壳注入）：外壳先行注入 __CRAFT_PLATFORM__ 时直接采用，
+   单文件直开才自行判定，写 __CRAFT_PLATFORM__ 与 html[data-platform]，供 COARSE 与触屏层共用。
+   回退顺序：显式 launchPlatform → wx → 触摸能力 + (pointer:coarse)；结果只算一次。 */
 (function(){
-  var p = "pc";
-  try { var q = new URLSearchParams(location.search).get("launchPlatform");
-        if (q === "pc" || q === "mobile") p = q; } catch(e){}
-  if (p === "pc") { try { if (typeof wx !== "undefined") p = "mobile"; } catch(e){} }
-  if (p === "pc" && window.matchMedia && window.matchMedia("(pointer:coarse)").matches &&
-      ((navigator.maxTouchPoints || 0) > 0 || "ontouchstart" in window)) p = "mobile";
+  var p = null;
+  /* 外壳先行注入时直接用它（含 ?launchPlatform 验收门禁），单文件直开才自己判 */
+  try { p = window.__CRAFT_PLATFORM__; } catch(e){}
+  if (p !== "mobile" && p !== "pc") {
+    p = "pc";
+    try { var q = new URLSearchParams(location.search).get("launchPlatform");
+          if (q === "pc" || q === "mobile") p = q; } catch(e){}
+    if (p === "pc") { try { if (typeof wx !== "undefined") p = "mobile"; } catch(e){} }
+    if (p === "pc" && window.matchMedia && window.matchMedia("(pointer:coarse)").matches &&
+        ((navigator.maxTouchPoints || 0) > 0 || "ontouchstart" in window)) p = "mobile";
+  }
   window.__CRAFT_PLATFORM__ = p;
   document.documentElement.setAttribute("data-platform", p);
 })();
 </script>
+<script>globalThis.__loadState = { state: "loading", progress: 0 };</script>
 <style>
   /* ==========================================================================
      北平十四日 · UI 皮 v0.6
@@ -1122,8 +1128,7 @@
   }
 
   function clearChoices(){ el.choices.innerHTML = ""; fitDialogue(); }
-  /* 视口变化（地址栏伸缩/横竖屏切换）后重排一次，避免纸本残留上次的收字结果 */
-  window.addEventListener("resize", fitDialogue);
+  /* 视口变化后的重排统一在文件尾的宿主遮挡桥里做：先按缓存矩形重算避让，再 fitDialogue()。 */
 
   function showIntel(head, body){
     el.intelBox.innerHTML = '<div class="intel"><div class="head">' + head + '</div><div class="body">' + body + '</div></div>';
@@ -3952,6 +3957,89 @@
       if(el.intelBox.innerHTML) el.intelBox.classList.toggle("open");
     });
   }
+  /* ==================== 宿主浮窗避让（工程适配清单 §4）====================
+     外壳转发的 craft:host-rects 与宿主直发的 craft:host-viewport 都收，避让只有一份。
+     只把与矩形相交的顶部读数往下让，未相交回作者锚点(--host-top-shift:0)；
+     先归零再测量，所以同一组矩形重复下发结果一致。 */
+  var hostRects = [];
+
+  function rectHit(box, r){
+    return box.left < r.x + r.width && r.x < box.right &&
+           box.top < r.y + r.height && r.y < box.bottom;
+  }
+
+  function applyHostRects(rects){
+    hostRects = (rects && rects.length) ? rects.slice() : [];
+    var root = document.documentElement;
+    root.style.setProperty("--host-top-shift", "0px");
+    if(!hostRects.length) return;
+
+    var panels = [], hud = document.querySelector(".hud");
+    if(hud) panels.push(hud);
+    var need = 0;
+    for(var i = 0; i < panels.length; i++){
+      var box = panels[i].getBoundingClientRect();
+      if(!box.height) continue;
+      for(var j = 0; j < hostRects.length; j++){
+        var r = hostRects[j];
+        if(rectHit(box, r)) need = Math.max(need, (r.y + r.height) - box.top + 8);
+      }
+    }
+    if(need > 0) root.style.setProperty("--host-top-shift", Math.ceil(need) + "px");
+  }
+
+  /* 宿主直发时归一 w/h 与 width/height 两种写法，并裁到视口内 */
+  function normalizeHostRects(raw){
+    var out = [];
+    if(!raw || typeof raw.length !== "number") return out;
+    for(var i = 0; i < raw.length; i++){
+      var r = raw[i];
+      if(!r || typeof r !== "object") continue;
+      var w = Number(r.width !== undefined ? r.width : r.w) || 0;
+      var h = Number(r.height !== undefined ? r.height : r.h) || 0;
+      if(!(w > 0) || !(h > 0)) continue;
+      var x0 = Number(r.x) || 0, y0 = Number(r.y) || 0;
+      var x = Math.max(0, x0), y = Math.max(0, y0);
+      var right = Math.min(window.innerWidth, x0 + w);
+      var bottom = Math.min(window.innerHeight, y0 + h);
+      if(right - x <= 0 || bottom - y <= 0) continue;
+      out.push({ x:x, y:y, width:right - x, height:bottom - y });
+    }
+    return out;
+  }
+
+  function hostRectsFromPayload(d){
+    if(!d) return [];
+    if(typeof d.length === "number") return d;
+    if(Array.isArray(d.rects)) return d.rects;
+    if(Array.isArray(d.occlusion)) return d.occlusion;
+    return [];
+  }
+
+  if(window.addEventListener){
+    window.addEventListener("message", function(e){
+      var d = e && e.data;
+      if(!d) return;
+      var direct = d.type === "craft:host-viewport";
+      if(d.type !== "craft:host-rects" && !direct) return;
+      applyHostRects(normalizeHostRects(hostRectsFromPayload(d)));
+      /* 直发通道必须回执：宿主用 hostStatus 区分「没遮挡」和「游戏没响应」 */
+      if(direct && e.source && typeof e.source.postMessage === "function"){
+        e.source.postMessage({
+          type: "craft:viewport-report", frame: d.frame, revision: d.revision,
+          version: d.version || "",
+          info: { source: d.source, hostStatus: hostRects.length ? "measured" : "none" }
+        }, (e.origin && e.origin !== "null") ? e.origin : "*");
+      }
+    });
+    /* 转屏/容器尺寸变化后按同一组矩形重新求交，并按新宽度重排正文 */
+    window.addEventListener("resize", function(){
+      if(hostRects.length) applyHostRects(hostRects);
+      fitDialogue();
+    });
+  }
+  window.BB.applyHostRects = applyHostRects;   /* 联调/验收可手动驱动 */
+
   window.__GAME_PROBE__ = {
     snapshot: function(){
       var pr = rectOf($("portraitImg"));
@@ -4000,6 +4088,9 @@
 
   $("startBtn").addEventListener("click", startDay1);
   renderBars();
+  /* 验收平台读的是探针不是 #loading 的 display：画面可交互后必须置 idle，
+     否则截图采集器会一直判「还在加载」（工程适配清单 §7.1）。 */
+  globalThis.__loadState = { state: "idle", progress: 1 };
 })();
 </script>
 </body>
