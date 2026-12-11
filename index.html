@@ -497,6 +497,25 @@
   }
   .modal::before{left:8px; top:8px; border-right:0; border-bottom:0}
   .modal::after{right:8px; bottom:8px; border-left:0; border-top:0}
+  /* ---- 存档面板（继续游戏 / 存档码 / 云同步）---- */
+  .save-panel{position:fixed; inset:0; z-index:95; display:none; align-items:center; justify-content:center;
+    padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));
+    background:rgba(3,6,5,.86); overflow-y:auto; -webkit-overflow-scrolling:touch}
+  .save-panel.show{display:flex}
+  .save-box{max-width:560px; width:100%; padding:24px; border:1px solid var(--gold-dim);
+    background:linear-gradient(180deg,rgba(10,18,14,.98),rgba(5,9,7,.98));
+    font-family:var(--serif); color:var(--pale); text-align:center}
+  .save-box h2{font-size:24px; letter-spacing:6px; color:var(--bone); font-weight:400; margin:0 0 14px}
+  .save-box p{font-size:15px; line-height:1.8; color:var(--pale-dim); margin:10px 0}
+  .save-box .save-info{color:var(--gold); font-size:16px; letter-spacing:1px}
+  .save-box textarea{width:100%; min-height:76px; resize:vertical; margin:8px 0; padding:10px;
+    background:rgba(0,0,0,.42); border:1px solid var(--gold-dim); color:var(--pale);
+    font-family:ui-monospace,Consolas,monospace; font-size:12px; line-height:1.5; word-break:break-all}
+  .save-box .save-btns{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:14px}
+  .save-box .btn{min-height:44px; padding:9px 18px; font-size:15px; letter-spacing:2px; margin-top:0}
+  .save-box .save-msg{min-height:22px; color:var(--gold-hi); font-size:14px}
+  html[data-platform="mobile"] .save-box{padding:18px}
+  html[data-platform="mobile"] .save-box textarea{font-size:13px}
   .modal h1{
     /* 360px 宽时 40px＋10px 字距会把「北平十四日」挤成「北平十四」/「日」两行 */
     font-family:var(--serif); font-size:clamp(26px,9.2vw,40px);
@@ -899,6 +918,34 @@
     <p>你唯一能做的，是在北平的街上装疯——但这座城里到处是眼睛。每天你会收到一条来自全国的消息，它决定你今天该怎么演。</p>
     <p style="font-size:15px;color:rgba(207,224,198,.52)">电脑：空格 / 回车 / → 翻页，数字键 1–3 选选项。手机：轻触翻页，选项在纸本上方。</p>
     <button class="btn" id="startBtn">开始第一日</button>
+    <div class="save-entry">
+      <button class="btn ghost" id="continueBtn" style="display:none">继续上次进度</button>
+      <button class="btn ghost" id="saveMgrBtn">存档管理</button>
+    </div>
+  </div>
+</div>
+
+<div class="save-panel" id="savePanel">
+  <div class="save-box">
+    <h2>存档管理</h2>
+    <p class="save-info" id="saveInfo">本机进度：无</p>
+    <p>存档码可复制到另一台设备恢复进度，不依赖网络。</p>
+    <textarea id="saveCodeOut" readonly placeholder="点「导出存档码」后，这里会出现存档码"></textarea>
+    <div class="save-btns">
+      <button class="btn" id="exportBtn">导出存档码</button>
+      <button class="btn ghost" id="copyBtn">复制</button>
+    </div>
+    <p>在另一台设备粘贴存档码，点「导入」恢复：</p>
+    <textarea id="saveCodeIn" placeholder="在此粘贴 BB14. 开头的存档码"></textarea>
+    <div class="save-btns">
+      <button class="btn" id="importBtn">导入并恢复</button>
+      <button class="btn ghost" id="cloudPullBtn">从云端拉取</button>
+      <button class="btn ghost" id="cloudPushBtn">上传到云端</button>
+    </div>
+    <p class="save-msg" id="saveMsg"></p>
+    <div class="save-btns">
+      <button class="btn ghost" id="saveCloseBtn">返回</button>
+    </div>
   </div>
 </div>
 
@@ -976,6 +1023,192 @@
   };
   /* frameCount：无 rAF 主循环，按真实交互次数递增，作为"游戏在跑"的活证据（→P17） */
   var frameCount = 0;
+
+  /* ==================== 进度存档（本地优先 + 存档码 + 可插拔云）====================
+     设计见 docs/36-游戏进度存档技术方案.md。
+     铁律：① 存档失败绝不阻断游戏；② 恢复粒度＝某日开头（play 闭包不可序列化）；
+           ③ 云默认关闭，未配置必须明确回报，不伪造成功。 */
+  var SAVE_KEY = "bb14.save.v1";
+  var BACKUP_KEY = "bb14.save.backup.v1";
+  var SAVE_VER = 1;
+  var SAVE_FIELDS = ["day","exp","prep","node","act","clues","storyteller","mask","arrow",
+                     "setup","mgTriggerDay","mgTriggered","mgRolls","actYesterday","geSpotted"];
+  var DEFAULT_S = {
+    day:1, exp:0, prep:0, node:null, act:null, clues:{}, storyteller:0,
+    mask:100, arrow:0, setup:{ambush:null, blade:null, opener:null},
+    mgTriggerDay:0, mgTriggered:null, mgRolls:[], actYesterday:null, geSpotted:0
+  };
+
+  /* localStorage 抽象：任何异常都降级到内存，游戏照常跑 */
+  var memStore = {};
+  function lsGet(k){
+    try { var v = window.localStorage.getItem(k); return v === null ? (memStore[k] || null) : v; }
+    catch(e){ return memStore[k] || null; }
+  }
+  function lsSet(k,v){
+    try { window.localStorage.setItem(k,v); return true; }
+    catch(e){ memStore[k] = v; return false; }
+  }
+  function lsDel(k){
+    try { window.localStorage.removeItem(k); } catch(e){}
+    delete memStore[k];
+  }
+  function clone(v){
+    if(v === null || typeof v !== "object") return v;
+    return JSON.parse(JSON.stringify(v));
+  }
+
+  function buildSnapshot(){
+    var snap = { v:SAVE_VER, savedAt:Date.now(), s:{} };
+    for(var i=0;i<SAVE_FIELDS.length;i++){
+      var k = SAVE_FIELDS[i];
+      snap.s[k] = clone(S[k] === undefined ? DEFAULT_S[k] : S[k]);
+    }
+    snap.dayLabel = (el.dayLabel && el.dayLabel.textContent) || "";
+    snap.scene = (el.stage && el.stage.getAttribute && el.stage.getAttribute("data-scene")) || "";
+    var root = document.documentElement;
+    snap.theme = (root && root.getAttribute && root.getAttribute("data-theme")) || "";
+    return snap;
+  }
+
+  /* 解析：版本不符/损坏返回 null；缺字段用 DEFAULT_S 补齐（旧存档兼容） */
+  function parseSnapshot(raw){
+    if(!raw) return null;
+    var snap;
+    try { snap = JSON.parse(raw); } catch(e){ return null; }
+    if(!snap || typeof snap !== "object" || snap.v !== SAVE_VER || !snap.s || typeof snap.s !== "object") return null;
+    if(typeof snap.s.day !== "number" || snap.s.day < 1 || snap.s.day > 14) return null;
+    for(var i=0;i<SAVE_FIELDS.length;i++){
+      var k = SAVE_FIELDS[i];
+      if(snap.s[k] === undefined) snap.s[k] = clone(DEFAULT_S[k]);
+    }
+    if(typeof snap.savedAt !== "number") snap.savedAt = 0;
+    return snap;
+  }
+
+  function readLocalSave(){ return parseSnapshot(lsGet(SAVE_KEY)); }
+  function writeLocalSave(snap){
+    if(!snap) snap = buildSnapshot();
+    lsSet(SAVE_KEY, JSON.stringify(snap));
+    return snap;
+  }
+
+  /* 自动存档：day 变化、关键节点、页面隐藏时调用；失败静默 */
+  var lastSavedDay = 0;
+  /* 本次会话玩家是否真正进入过游戏（开始/继续）。退出兜底只在玩过时写，
+     否则打开看一眼标题页就关掉会用第1日初始 S 覆盖已有存档。 */
+  var playedThisSession = false;
+  function autoSave(force){
+    try {
+      if(!force && S.day === lastSavedDay) return;
+      lastSavedDay = S.day;
+      var prev = readLocalSave();
+      if(prev) lsSet(BACKUP_KEY, JSON.stringify(prev));
+      writeLocalSave();
+    } catch(e){}
+  }
+
+  /* 恢复：先回填 S，再重建当日场景；不恢复 play 闭包，从日开头继续 */
+  function restoreSnapshot(snap){
+    snap = snap || readLocalSave();
+    if(!snap) return false;
+    try {
+      for(var i=0;i<SAVE_FIELDS.length;i++){
+        var k = SAVE_FIELDS[i];
+        S[k] = clone(snap.s[k] === undefined ? DEFAULT_S[k] : snap.s[k]);
+      }
+      /* renderBars 的 0 下限 clamp 在恢复后仍生效 */
+      if(S.exp < 0) S.exp = 0;
+      if(S.prep < 0) S.prep = 0;
+      var overlay = $("overlay");
+      if(overlay) overlay.classList.add("hidden");
+      if(snap.theme && typeof setTheme === "function") setTheme(snap.theme);
+      var starter = RESTORE_STARTS[S.day];
+      if(starter) starter();
+      else if(S.day === 1) startDay1();
+      else startDay1();
+      renderBars();
+      lastSavedDay = S.day;
+      playedThisSession = true;
+      return true;
+    } catch(e){ return false; }
+  }
+
+  /* 存档码：BB14.<base64utf8>.<checksum>，校验和用 FNV-1a（纯前端无依赖） */
+  function b64encode(str){
+    var bytes = new TextEncoder().encode(str), out = "";
+    for(var i=0;i<bytes.length;i++) out += String.fromCharCode(bytes[i]);
+    return btoa(out).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  }
+  function b64decode(s){
+    s = String(s).replace(/-/g,"+").replace(/_/g,"/");
+    while(s.length % 4) s += "=";
+    var bin = atob(s), bytes = new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function checksum(str){
+    var h = 2166136261;
+    for(var i=0;i<str.length;i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(36);
+  }
+  function exportCode(){
+    try {
+      var json = JSON.stringify(buildSnapshot());
+      return "BB14." + b64encode(json) + "." + checksum(json);
+    } catch(e){ return ""; }
+  }
+  function parseCode(code){
+    if(typeof code !== "string") return { ok:false, msg:"存档码格式不对" };
+    code = code.trim();
+    var parts = code.split(".");
+    if(parts.length !== 3 || parts[0] !== "BB14") return { ok:false, msg:"不是有效的 BB14 存档码" };
+    var json;
+    try { json = b64decode(parts[1]); } catch(e){ return { ok:false, msg:"存档码已损坏，无法解码" }; }
+    if(checksum(json) !== parts[2]) return { ok:false, msg:"存档码校验失败，可能复制不完整" };
+    var snap = parseSnapshot(json);
+    if(!snap) return { ok:false, msg:"存档码版本不兼容或内容无效" };
+    return { ok:true, snap:snap };
+  }
+
+  /* 冲突裁决：新者胜；不自动删除，旧快照进 backup。返回 {action, snap, reason} */
+  function decideConflict(incoming, local){
+    if(!local) return { action:"accept", snap:incoming, reason:"本机无存档" };
+    var d = incoming.savedAt - local.savedAt;
+    if(Math.abs(d) < 60000) return { action:"accept-newer", snap:(d >= 0 ? incoming : local), reason:"时间接近，视为同源" };
+    if(d > 0) return { action:"replace-with-backup", snap:incoming, old:local, reason:"存档码更新" };
+    /* 本地更新 或 倒退存档：默认拒绝，保护进度 */
+    if(incoming.s.day < local.s.day) return { action:"reject", snap:local, reason:"存档码日期更早，为防止丢进度已拒绝" };
+    return { action:"keep-local", snap:local, reason:"本机进度更新" };
+  }
+
+  /* 可插拔云适配层：默认未配置，任何调用都明确回报，不静默成功 */
+  var cloudAdapter = null;
+  var cloudSave = {
+    available:false,
+    configure: function(adapter){
+      cloudAdapter = (adapter && typeof adapter.pull === "function" && typeof adapter.push === "function") ? adapter : null;
+      cloudSave.available = !!cloudAdapter;
+      return cloudSave.available;
+    },
+    pull: function(cb){
+      if(!cloudAdapter){ if(cb) cb({ ok:false, msg:"云端未配置，进度仍保存在本机" }); return; }
+      try { cloudAdapter.pull(function(err, raw){
+        if(err || !raw){ if(cb) cb({ ok:false, msg:"云端拉取失败，进度仍保存在本机" }); return; }
+        var snap = parseSnapshot(raw);
+        if(cb) cb(snap ? { ok:true, snap:snap } : { ok:false, msg:"云端存档无效" });
+      }); } catch(e){ if(cb) cb({ ok:false, msg:"云端拉取异常，进度仍保存在本机" }); }
+    },
+    push: function(cb){
+      if(!cloudAdapter){ if(cb) cb({ ok:false, msg:"云端未配置，无法上传" }); return; }
+      try {
+        var raw = JSON.stringify(buildSnapshot());
+        cloudAdapter.push(raw, function(err){
+          if(cb) cb(err ? { ok:false, msg:"云端上传失败，本机存档不受影响" } : { ok:true });
+        });
+      } catch(e){ if(cb) cb({ ok:false, msg:"云端上传异常，本机存档不受影响" }); }
+    }
+  };
 
   /* 调试与测试钩子：scripts/playtest.js 用它跳过小游戏；也方便在控制台看状态。
      rng：触发系统的随机源，默认 Math.random，可被外部注入替换（测试用）。 */
@@ -1254,8 +1487,14 @@
   window.BB.maybeTriggerMg = maybeTriggerMg;  // 触发系统（任务 4）：注入 BB.rng 后可在控制台/测试里驱动
   /* 跳日测试钩子（截图/联调）：切到该日开场，不跳数值，便于验收 D8–14 场景与布局。
      函数声明在 IIFE 内，不能用 window["startDay"+n]，用显式表。 */
+  /* DAY_STARTS 保持原语义（8–14，供 gotoDay 跳日验收）。存档恢复另用全量表，
+     否则 gotoDay(2) 会真跳并覆盖测试预设的状态（突然死亡回归就是这么坏的）。 */
   var DAY_STARTS = {8:startDay8, 9:startDay9, 10:startDay10, 11:startDay11,
                     12:startDay12, 13:startDay13, 14:startDay14};
+  var RESTORE_STARTS = {1:startDay1, 2:startDay2, 3:startDay3, 4:startDay4,
+                        5:startDay5, 6:startDay6, 7:startDay7,
+                        8:startDay8, 9:startDay9, 10:startDay10, 11:startDay11,
+                        12:startDay12, 13:startDay13, 14:startDay14};
   window.BB.gotoDay = function(n){ if(DAY_STARTS[n]){ DAY_STARTS[n](); return n; } return 0; };
 
   function choose(options){
@@ -1269,7 +1508,7 @@
       inner.className = "ch-b";
       inner.innerHTML = o.label + (o.sub ? "<small>" + o.sub + "</small>" : "");
       b.appendChild(inner);
-      b.addEventListener("click", function(){ clearChoices(); o.onPick(); });
+      b.addEventListener("click", function(){ clearChoices(); o.onPick(); autoSave(true); });
       el.choices.appendChild(b);
     });
     /* 有选项时提示改成"选"，别让玩家对着"继续"狂点却推不动 */
@@ -4037,6 +4276,11 @@
       if(hostRects.length) applyHostRects(hostRects);
       fitDialogue();
     });
+  /* 退出/切后台前兜底存一次：玩家关掉页面也能保住最近一次交互进度 */
+  window.addEventListener("pagehide", function(){ if(playedThisSession) autoSave(true); });
+  if(document.addEventListener) document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === 'hidden' && playedThisSession) autoSave(true);
+  });
   }
   window.BB.applyHostRects = applyHostRects;   /* 联调/验收可手动驱动 */
 
@@ -4085,6 +4329,124 @@
       };
     }
   };
+
+  /* 存档调试/验收钩子 */
+  window.BB.save = {
+    snapshot: buildSnapshot,
+    parse: parseSnapshot,
+    read: readLocalSave,
+    write: writeLocalSave,
+    auto: autoSave,
+    restore: restoreSnapshot,
+    exportCode: exportCode,
+    parseCode: parseCode,
+    decide: decideConflict,
+    cloud: cloudSave,
+    keys: { main:SAVE_KEY, backup:BACKUP_KEY }
+  };
+  window.BB.cloudSave = cloudSave;
+
+  /* ---- 标题页存档入口 ---- */
+  var savePanel = $("savePanel");
+  var continueBtn = $("continueBtn");
+  function refreshSaveEntry(){
+    var snap = readLocalSave();
+    if(continueBtn){
+      continueBtn.style.display = snap ? "" : "none";
+      if(snap) continueBtn.textContent = "继续第 " + snap.s.day + " 日";
+    }
+    var info = $("saveInfo");
+    if(info){
+      info.textContent = snap
+        ? "本机进度：第 " + snap.s.day + " 日 · " + (snap.savedAt ? new Date(snap.savedAt).toLocaleString() : "时间未知")
+        : "本机进度：无";
+    }
+  }
+  function openSavePanel(){
+    refreshLocalCode();
+    if(savePanel) savePanel.classList.add("show");
+  }
+  function closeSavePanel(){ if(savePanel) savePanel.classList.remove("show"); }
+  function msg(t){ var m = $("saveMsg"); if(m) m.textContent = t || ""; }
+  function refreshLocalCode(){
+    var ta = $("saveCodeOut");
+    if(ta){
+      var snap = readLocalSave();
+      ta.value = snap ? exportCode() : "";
+    }
+  }
+  function bindClick(id, fn){ var n = $(id); if(n) n.addEventListener("click", fn); }
+
+  /* 新游戏入口：在 startDay1 之前显式清掉旧进度，避免"开始第一日"却带着旧数值 */
+  $("startBtn").addEventListener("click", function(){ lsDel(SAVE_KEY); lastSavedDay = 0; playedThisSession = true; }, true);
+
+  if(continueBtn) continueBtn.addEventListener("click", function(){
+    var snap = readLocalSave();
+    if(snap && restoreSnapshot(snap)) closeSavePanel();
+    else { msg("存档无法恢复，已开始新游戏"); startDay1(); }
+  });
+
+  bindClick("saveMgrBtn", openSavePanel);
+  bindClick("saveCloseBtn", closeSavePanel);
+  bindClick("exportBtn", function(){
+    var code = exportCode();
+    var out = $("saveCodeOut");
+    if(out) out.value = code;
+    msg(code ? "已生成存档码，可复制到另一台设备" : "导出失败");
+  });
+  bindClick("copyBtn", function(){
+    var out = $("saveCodeOut");
+    if(!out || !out.value){ msg("请先导出存档码"); return; }
+    try {
+      out.select();
+      if(window.navigator && navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(out.value).then(function(){ msg("已复制到剪贴板"); },function(){ msg("请手动复制选中文本"); });
+      } else msg("已选中，请按 Ctrl/Cmd+C 复制");
+    } catch(e){ msg("请手动复制选中文本"); }
+  });
+  bindClick("importBtn", function(){
+    var ta = $("saveCodeIn");
+    var r = parseCode(ta ? ta.value : "");
+    if(!r.ok){ msg(r.msg); return; }
+    var local = readLocalSave();
+    var d = decideConflict(r.snap, local);
+    if(d.action === "reject"){ msg(d.reason); return; }
+    if(d.action === "keep-local"){
+      if(!window.confirm("本机进度更新（第 " + local.s.day + " 日），存档码是第 " + r.snap.s.day + " 日。仍要导入并覆盖吗？")){ msg("已取消导入"); return; }
+      d = { action:"replace-with-backup", snap:r.snap, old:local, reason:"玩家确认覆盖" };
+    }
+    if(d.old) lsSet(BACKUP_KEY, JSON.stringify(d.old));
+    writeLocalSave(d.snap);
+    if(restoreSnapshot(d.snap)){
+      msg("已恢复到第 " + d.snap.s.day + " 日" + (d.old ? "（旧进度已备份）" : ""));
+      refreshSaveInfo();
+      closeSavePanel();
+    } else msg("恢复失败");
+  });
+  bindClick("cloudPullBtn", function(){
+    cloudSave.pull(function(r){
+      if(!r.ok){ msg(r.msg); return; }
+      var local = readLocalSave();
+      var d = decideConflict(r.snap, local);
+      if(d.action === "reject" || (d.action === "keep-local" && !window.confirm("本机进度更新，仍要采用云端存档吗？"))){ msg(d.reason); return; }
+      if(d.old) lsSet(BACKUP_KEY, JSON.stringify(d.old));
+      writeLocalSave(d.snap);
+      if(restoreSnapshot(d.snap)) msg("已从云端恢复第 " + d.snap.s.day + " 日");
+      else msg("云端存档恢复失败");
+      refreshSaveInfo();
+    });
+  });
+  bindClick("cloudPushBtn", function(){
+    cloudSave.push(function(r){ msg(r.ok ? "已上传到云端" : r.msg); });
+  });
+  function refreshSaveInfo(){ refreshTitleButtons(); }
+  function refreshTitleButtons(){ refreshSaveEntry(); refreshLocalCode(); }
+
+  bindClick("saveCloseBtn", function(){ closeSavePanel(); });
+  refreshSaveEntry();
+  /* 关键：引导处绝不 autoSave(true)。新页初始 S 是第1日，无条件写会覆盖已有存档，
+     导致「继续第N日」按钮与落盘档不一致（验收 T11 抓到）。只有确实没有有效存档时才初始化。 */
+  if(!readLocalSave()) autoSave(true);
 
   $("startBtn").addEventListener("click", startDay1);
   renderBars();
